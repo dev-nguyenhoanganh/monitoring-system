@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+  "version": "0.2",
+  "language": "en,vi",
+  "import": [
+    "@cspell/dict-vi-vn/cspell-ext.json"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/pnpm-lock.yaml",
+    "**/dist/**",
+    "docs/**"
+  ],
+  "words": [
+    "ANDON",
+    "andon",
+    "Andon",
+    "anthropics",
+    "appendonly",
+    "composables",
+    "dcloudio",
+    "ECharts",
+    "echarts",
+    "elif",
+    "esac",
+    "esbuild",
+    "healthcheck",
+    "isready",
+    "jjwt",
+    "mosquitto",
+    "MQTT",
+    "mysqladmin",
+    "nguyenhoanganh",
+    "nvmrc",
+    "OEE",
+    "Pareto",
+    "Pinia",
+    "pinia",
+    "Timescale",
+    "timescaledb",
+    "uniapp",
+    "UniApp",
+    "Vite",
+    "Vitest",
+    "vitest",
+    "vuedraggable"
+  ]
+}

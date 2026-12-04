@@ -10,9 +10,19 @@
     "mock": "pnpm --filter @factory-pulse/mock-server dev",
     "mock:chaos": "pnpm --filter @factory-pulse/mock-server dev:chaos",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "lint": "eslint .",
+    "spell": "cspell --no-progress --dot --gitignore \"**/*.{js,mjs,cjs,ts,tsx,vue,yml,yaml}\""
   },
   "devDependencies": {
-    "typescript": "^5.9.3"
-  }
+    "@cspell/dict-vi-vn": "^3.0.7",
+    "@eslint/js": "^10.0.1",
+    "cspell": "^10.7.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "type": "module"
 }

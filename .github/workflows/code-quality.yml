@@ -1,0 +1,89 @@
+name: Code Quality
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+  push:
+    branches: [main]
+
+concurrency:
+  group: code-quality-${{ github.ref }}
+  # Chỉ hủy run cũ trên PR. Trên main, mỗi commit phải có kết quả lint của riêng nó.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Vì sao dùng job-level `if` thay cho `on.pull_request.paths`:
+  # - `paths` so file trên TOÀN PR, nên khi PR đã có file JS/TS thì mọi push sau vẫn chạy lại.
+  # - Workflow bị skip do `paths` thì KHÔNG tạo check. Nếu check đó là required, PR bị kẹt ở
+  #   "Pending" và không merge được.
+  # - Job bị skip do `if` thì báo "Success"/"skipped", nên không chặn merge. Vì vậy chỉ được skip
+  #   khi chắc chắn đã pass: job này so file trong lần push mới, và chỉ bỏ qua job đã pass
+  #   ở commit trước. Logic: .github/scripts/detect-changes.sh
+  # Draft PR vẫn chạy lint/spell (cố ý: phản hồi sớm, chi phí thấp). Chỉ Claude review bỏ qua draft.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read # đọc kết quả check của commit trước
+    outputs:
+      eslint: ${{ steps.detect.outputs.eslint }}
+      spell: ${{ steps.detect.outputs.spell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # cần lịch sử để diff với commit trước / base
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          # Phải trùng `name:` của job eslint / spell bên dưới (đổi tên job thì sửa ở đây)
+          ESLINT_CHECK: ESLint
+          SPELL_CHECK: Spell check (code + YAML)
+        run: bash .github/scripts/detect-changes.sh
+
+  eslint:
+    name: ESLint
+    needs: changes
+    if: needs.changes.outputs.eslint == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # pnpm lấy đúng version từ trường `packageManager` trong package.json.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+
+  spell:
+    name: Spell check (code + YAML)
+    needs: changes
+    if: needs.changes.outputs.spell == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # pnpm lấy đúng version từ trường `packageManager` trong package.json.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm spell
