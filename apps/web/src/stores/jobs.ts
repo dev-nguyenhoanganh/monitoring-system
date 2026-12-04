@@ -36,10 +36,12 @@ export const useJobsStore = defineStore('jobs', () => {
    * snapshot cũ hơn → áp lại các bản này lên kết quả để không ghi đè trạng thái mới bằng dữ liệu cũ.
    */
   const freshDuringReload = new Map<string, Job>();
+  let reloading = false;
 
   async function reload(opts: { silent?: boolean } = {}): Promise<void> {
     const seq = ++requestSeq;
     freshDuringReload.clear();
+    reloading = true;
     if (!opts.silent) loading.value = true;
     try {
       const page = await jobsApi.list(jobFiltersToApi(filters.value));
@@ -62,7 +64,10 @@ export const useJobsStore = defineStore('jobs', () => {
         total.value = 0;
       }
     } finally {
-      if (seq === requestSeq) loading.value = false;
+      if (seq === requestSeq) {
+        loading.value = false;
+        reloading = false;
+      }
     }
   }
 
@@ -79,8 +84,7 @@ export const useJobsStore = defineStore('jobs', () => {
 
   function upsertJob(job: Job): void {
     if (isStale(job)) return;
-    // Map được xoá khi reload bắt đầu và khi nó xong, nên chỉ giữ các bản upsert trong lúc reload đang chạy.
-    freshDuringReload.set(job.id, job);
+    if (reloading) freshDuringReload.set(job.id, job);
     // `mine` không kiểm được ở client → Job đã có trong trang thì giữ nếu khớp status/machine.
     const next = upsertIntoPage(
       { items: items.value, total: total.value },

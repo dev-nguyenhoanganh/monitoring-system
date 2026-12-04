@@ -33,6 +33,11 @@ export const useAndonStore = defineStore('andon', () => {
    * snapshot cũ hơn → áp lại các bản này lên kết quả để không ghi đè trạng thái mới bằng dữ liệu cũ.
    */
   const freshDuringReload = new Map<string, AndonAlert>();
+  let reloading = false;
+
+  /** Vòng đời alert chỉ đi một chiều OPEN → ACKNOWLEDGED → RESOLVED, nên hạng status đóng vai trò version. */
+  const STATUS_RANK: Record<AndonAlertStatus, number> = { OPEN: 0, ACKNOWLEDGED: 1, RESOLVED: 2 };
+  const isOlder = (a: AndonAlert, than: AndonAlert) => STATUS_RANK[a.status] < STATUS_RANK[than.status];
 
   function remember(list: readonly AndonAlert[]) {
     for (const a of list) knownStatus.set(a.id, a.status);
@@ -41,6 +46,7 @@ export const useAndonStore = defineStore('andon', () => {
   async function reload(opts: { silent?: boolean } = {}): Promise<void> {
     const seq = ++requestSeq;
     freshDuringReload.clear();
+    reloading = true;
     if (!opts.silent) loading.value = true;
     try {
       const page = await andonApi.list(andonFiltersToApi(filters.value));
@@ -48,6 +54,8 @@ export const useAndonStore = defineStore('andon', () => {
       remember(page.items);
       let merged: { items: AndonAlert[]; total: number } = { items: page.items, total: page.total };
       for (const alert of freshDuringReload.values()) {
+        const snap = merged.items.find((a) => a.id === alert.id);
+        if (snap && !isOlder(snap, alert)) continue; // server đã bằng hoặc mới hơn
         knownStatus.set(alert.id, alert.status);
         merged = upsertIntoPage(merged, alert, {
           matches: alertMatches(alert, filters.value),
@@ -68,7 +76,10 @@ export const useAndonStore = defineStore('andon', () => {
         total.value = 0;
       }
     } finally {
-      if (seq === requestSeq) loading.value = false;
+      if (seq === requestSeq) {
+        loading.value = false;
+        reloading = false;
+      }
     }
   }
 
@@ -87,8 +98,9 @@ export const useAndonStore = defineStore('andon', () => {
   }
 
   function upsertAlert(alert: AndonAlert): void {
-    // Map được xoá khi reload bắt đầu và khi nó xong, nên chỉ giữ các bản upsert trong lúc reload đang chạy.
-    freshDuringReload.set(alert.id, alert);
+    const known = items.value.find((a) => a.id === alert.id) ?? (current.value?.id === alert.id ? current.value : null);
+    if (known && isOlder(alert, known)) return; // bản về muộn (GET chậm, event lệch thứ tự)
+    if (reloading) freshDuringReload.set(alert.id, alert);
     const delta = openCountDelta(knownStatus.get(alert.id), alert.status);
     knownStatus.set(alert.id, alert.status);
     if (delta === null) void refreshOpenCount();

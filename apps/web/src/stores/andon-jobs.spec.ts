@@ -202,4 +202,22 @@ describe('jobs store', () => {
     store.upsertJob(job('J1', { status: 'PENDING', updatedAt: '2026-12-04T08:01:00Z' }));
     expect(store.items[0]!.status).toBe('RUNNING');
   });
+  it('andon: bỏ qua bản cũ hơn và không đè snapshot server mới hơn', async () => {
+    const store = useAndonStore();
+    andonApi.list.mockResolvedValueOnce({ items: [alert('A1')], page: 1, size: 20, total: 1 });
+    await store.reload();
+    let respond!: () => void;
+    andonApi.list.mockReturnValueOnce(
+      new Promise((r) => {
+        respond = () => r({ items: [alert('A1', { status: 'RESOLVED' })], page: 1, size: 20, total: 1 });
+      }),
+    );
+    const poll = store.reload({ silent: true });
+    store.upsertAlert(alert('A1', { status: 'ACKNOWLEDGED' }));
+    respond();
+    await poll;
+    expect(store.items[0]!.status).toBe('RESOLVED');
+    store.upsertAlert(alert('A1', { status: 'ACKNOWLEDGED' })); // GET 409 về muộn
+    expect(store.items[0]!.status).toBe('RESOLVED');
+  });
 });
