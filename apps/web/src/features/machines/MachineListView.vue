@@ -3,6 +3,7 @@ import { MACHINE_STATUSES, type Machine, type ProductionLine } from '@factory-pu
 import { Grid, List, Refresh, Search } from '@element-plus/icons-vue';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useIsPhone } from '@/composables/useMediaQuery';
 import MachineStatusTag from '@/components/MachineStatusTag.vue';
 import { useDebounceFn } from '@/composables/useDebounceFn';
 import { machinesApi } from '@/services/api/machines';
@@ -13,6 +14,8 @@ import { readJson, writeJson } from '@/utils/storage';
 import { filtersToApi, filtersToQuery, PAGE_SIZES, parseFilters, type MachineFilters } from './list-query';
 import { MACHINE_STATUS_META } from './status';
 
+/** Điện thoại: ẩn cột phụ, bấm vào dòng để xem đầy đủ. */
+const isPhone = useIsPhone();
 const TEMP_HIGH = 85;
 
 const route = useRoute();
@@ -232,12 +235,14 @@ const subtitle = computed(() =>
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Tên máy"
             prop="name"
             min-width="160"
             show-overflow-tooltip
           />
           <el-table-column
+            v-if="!isPhone"
             label="Line"
             width="90"
           >
@@ -246,12 +251,14 @@ const subtitle = computed(() =>
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Loại"
             prop="type"
             min-width="130"
             show-overflow-tooltip
           />
           <el-table-column
+            v-if="!isPhone"
             label="Vị trí"
             prop="location"
             min-width="110"
@@ -280,6 +287,7 @@ const subtitle = computed(() =>
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Tốc độ (sp/h)"
             width="120"
             align="right"
@@ -298,6 +306,7 @@ const subtitle = computed(() =>
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Cập nhật"
             min-width="100"
           >

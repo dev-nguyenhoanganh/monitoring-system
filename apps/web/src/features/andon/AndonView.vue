@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus';
 import { computed, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePolling } from '@/composables/usePolling';
+import { useIsPhone } from '@/composables/useMediaQuery';
 import { useResync } from '@/realtime';
 import { toAppError } from '@/services/errors';
 import { useAndonStore } from '@/stores/andon';
@@ -27,6 +28,8 @@ import AlertDetail from './components/AlertDetail.vue';
 import ResolveAlertDialog from './components/ResolveAlertDialog.vue';
 import SeverityTag from './components/SeverityTag.vue';
 
+/** Điện thoại: ẩn cột phụ, bấm vào dòng để xem đầy đủ. */
+const isPhone = useIsPhone();
 /** Lưới an toàn khi lỡ event WS; cập nhật chính đến từ `useAndonBadge` (ANDON_ALERT_*). */
 const SAFETY_POLL_MS = 60_000;
 
@@ -195,6 +198,7 @@ const detail = computed(() => store.current);
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Mã"
             width="100"
           >
@@ -217,6 +221,7 @@ const detail = computed(() => store.current);
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Loại"
             width="140"
           >
@@ -225,6 +230,7 @@ const detail = computed(() => store.current);
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Nội dung"
             prop="message"
             min-width="180"
@@ -239,6 +245,7 @@ const detail = computed(() => store.current);
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Thời điểm"
             width="160"
           >
@@ -255,6 +262,7 @@ const detail = computed(() => store.current);
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Thao tác"
             width="200"
             align="right"
@@ -314,7 +322,7 @@ const detail = computed(() => store.current);
     <el-drawer
       :model-value="!!detail"
       :title="detail ? `Cảnh báo ${detail.id}` : ''"
-      size="420px"
+      :size="isPhone ? '100%' : '420px'"
       class="fp-drawer"
       data-testid="andon-drawer"
       @close="store.close()"
