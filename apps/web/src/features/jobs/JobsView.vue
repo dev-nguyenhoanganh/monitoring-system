@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Job, JobAction, Machine } from '@factory-pulse/contracts';
-import { CircleCheck, Refresh, VideoPause, VideoPlay } from '@element-plus/icons-vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { computed, onBeforeUnmount, ref, shallowRef, watch, type Component } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePolling } from '@/composables/usePolling';
 import { useRealtime, useResync } from '@/realtime';
@@ -11,10 +11,10 @@ import { toAppError } from '@/services/errors';
 import { useAuthStore } from '@/stores/auth';
 import { useJobsStore } from '@/stores/jobs';
 import { formatDateTime, formatNumber } from '@/utils/format';
+import JobDetail from './components/JobDetail.vue';
 import JobStatusTag from './components/JobStatusTag.vue';
 import PauseReasonDialog from './components/PauseReasonDialog.vue';
 import {
-  canApplyJobAction,
   JOB_ACTION_LABELS,
   JOB_PAGE_SIZES,
   JOB_STATUS_META,
@@ -97,13 +97,6 @@ machinesApi
 const job = computed(() => store.current);
 const busyAction = computed(() => (job.value ? store.pending[job.value.id] : undefined));
 
-const ACTION_UI: Record<JobAction, { type: 'success' | 'warning' | 'primary' | 'danger'; icon: Component }> = {
-  START: { type: 'success', icon: VideoPlay },
-  PAUSE: { type: 'warning', icon: VideoPause },
-  RESUME: { type: 'primary', icon: VideoPlay },
-  STOP: { type: 'danger', icon: CircleCheck },
-};
-const ACTION_ORDER: JobAction[] = ['START', 'PAUSE', 'RESUME', 'STOP'];
 
 async function send(target: Job, action: JobAction, reasonCode?: string): Promise<boolean> {
   try {
@@ -386,91 +379,14 @@ watch(
         :sub-title="store.currentError.message"
       />
       <template v-else-if="job">
-        <div class="job-head">
-          <JobStatusTag
-            :status="job.status"
-            size="large"
-          />
-          <span class="muted">Cập nhật {{ formatDateTime(job.updatedAt) }}</span>
-        </div>
-
-        <div class="qty">
-          <div class="qty-numbers">
-            <span class="qty-actual num">{{ formatNumber(job.actualQuantity) }}</span>
-            <span class="muted num">/ {{ formatNumber(job.plannedQuantity) }} sản phẩm</span>
-            <span class="qty-pct num">{{ jobProgress(job) }}%</span>
-          </div>
-          <el-progress
-            :percentage="jobProgress(job)"
-            :show-text="false"
-            :stroke-width="12"
-            :color="JOB_STATUS_META[job.status].color"
-          />
-        </div>
-
-        <dl class="facts">
-          <dt>Máy</dt>
-          <dd>
-            <router-link
-              :to="{ name: 'machine-detail', params: { id: job.machineId } }"
-              class="mono link"
-            >
-              {{ job.machineId }}
-            </router-link>
-          </dd>
-          <dt>Sản phẩm</dt>
-          <dd class="mono">
-            {{ job.productCode }}
-          </dd>
-          <dt>Bắt đầu</dt>
-          <dd class="num">
-            {{ formatDateTime(job.startTime) }}
-          </dd>
-          <dt>Kết thúc</dt>
-          <dd class="num">
-            {{ formatDateTime(job.endTime) }}
-          </dd>
-          <dt>Lý do dừng</dt>
-          <dd :class="{ 'pause-reason': job.status === 'PAUSED' }">
-            {{ job.status === 'PAUSED' ? reasonLabel(job.pauseReasonCode) : '—' }}
-          </dd>
-          <dt>Operator</dt>
-          <dd>{{ job.operatorId === auth.user?.id ? `${auth.user.displayName} (bạn)` : (job.operatorId ?? 'Chưa nhận') }}</dd>
-        </dl>
-
-        <div
-          v-if="isOperator"
-          class="actions"
-          data-testid="job-actions"
-        >
-          <el-button
-            v-for="a in ACTION_ORDER"
-            :key="a"
-            :type="ACTION_UI[a].type"
-            :icon="ACTION_UI[a].icon"
-            size="large"
-            :disabled="!canApplyJobAction(job.status, a) || !!busyAction"
-            :loading="busyAction === a"
-            :data-action="a"
-            @click="onAction(a)"
-          >
-            {{ JOB_ACTION_LABELS[a] }}
-          </el-button>
-          <p
-            v-if="job.status === 'COMPLETED'"
-            class="muted done-hint"
-          >
-            Job đã hoàn thành, không còn thao tác nào.
-          </p>
-        </div>
-        <el-alert
-          v-else
-          type="info"
-          :closable="false"
-          show-icon
-          title="Chế độ chỉ xem"
-          description="Start / Pause / Resume / Stop do Operator thực hiện tại máy."
-          class="readonly"
+        <JobDetail
+          :job="job"
+          :is-operator="isOperator"
+          :busy-action="busyAction"
+          :pause-reason-label="reasonLabel(job.pauseReasonCode)"
+          :current-user-id="auth.user?.id"
+          :current-user-name="auth.user?.displayName"
+          @action="onAction"
         />
       </template>
     </el-drawer>
@@ -572,80 +488,4 @@ watch(
   height: 200px;
 }
 
-.job-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.qty {
-  margin: 18px 0;
-  padding: 14px;
-  border: 1px solid $border;
-  border-radius: $radius;
-  background: #f9fafb;
-}
-
-.qty-numbers {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.qty-actual {
-  font-size: 26px;
-  font-weight: 700;
-}
-
-.qty-pct {
-  margin-left: auto;
-  font-size: 16px;
-  font-weight: 650;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 10px 12px;
-  margin: 0;
-
-  dt {
-    color: $text-muted;
-  }
-
-  dd {
-    margin: 0;
-  }
-}
-
-.pause-reason {
-  font-weight: 650;
-  color: #c76b00;
-}
-
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 24px;
-
-  .el-button {
-    margin: 0;
-    height: 52px;
-    font-size: 16px;
-  }
-}
-
-.done-hint {
-  grid-column: 1 / -1;
-  margin: 0;
-  text-align: center;
-}
-
-.readonly {
-  margin-top: 24px;
-}
 </style>

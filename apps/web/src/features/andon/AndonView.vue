@@ -23,6 +23,7 @@ import {
   type AndonFilters,
 } from './andon';
 import AlertStatusTag from './components/AlertStatusTag.vue';
+import AlertDetail from './components/AlertDetail.vue';
 import ResolveAlertDialog from './components/ResolveAlertDialog.vue';
 import SeverityTag from './components/SeverityTag.vue';
 
@@ -55,10 +56,6 @@ useResync(() => void store.reload({ silent: true }));
 usePolling(() => store.reload({ silent: true }), SAFETY_POLL_MS);
 
 // ---------- hiển thị ----------
-function userLabel(id: string | null): string {
-  if (!id) return '—';
-  return id === auth.user?.id ? `${auth.user.displayName} (bạn)` : id;
-}
 const ageOf = (a: AndonAlert) => formatDuration(Date.now() - new Date(a.createdAt).getTime());
 const rowClass = ({ row }: { row: AndonAlert }) =>
   `clickable${row.status === 'OPEN' ? ` is-open sev-${row.severity.toLowerCase()}` : ''}`;
@@ -323,84 +320,14 @@ const detail = computed(() => store.current);
       @close="store.close()"
     >
       <template v-if="detail">
-        <div class="drawer-tags">
-          <SeverityTag
-            :severity="detail.severity"
-            size="large"
-          />
-          <AlertStatusTag
-            :status="detail.status"
-            size="large"
-          />
-        </div>
-        <p class="drawer-msg">
-          {{ detail.message }}
-        </p>
-        <dl class="facts">
-          <dt>Máy</dt>
-          <dd>
-            <router-link
-              :to="{ name: 'machine-detail', params: { id: detail.machineId } }"
-              class="mono link"
-            >
-              {{ detail.machineId }}
-            </router-link>
-          </dd>
-          <dt>Loại</dt>
-          <dd>{{ ALERT_TYPE_LABELS[detail.type] ?? detail.type }} <span class="muted mono">({{ detail.type }})</span></dd>
-          <dt>Phát sinh</dt>
-          <dd class="num">
-            {{ formatDateTime(detail.createdAt) }}
-          </dd>
-          <dt>Xác nhận</dt>
-          <dd>
-            <template v-if="detail.acknowledgedAt">
-              <span class="num">{{ formatDateTime(detail.acknowledgedAt) }}</span> · {{ userLabel(detail.acknowledgedBy) }}
-            </template>
-            <span
-              v-else
-              class="muted"
-            >Chưa</span>
-          </dd>
-          <dt>Xử lý</dt>
-          <dd>
-            <template v-if="detail.resolvedAt">
-              <span class="num">{{ formatDateTime(detail.resolvedAt) }}</span> · {{ userLabel(detail.resolvedBy) }}
-            </template>
-            <span
-              v-else
-              class="muted"
-            >Chưa</span>
-          </dd>
-          <template v-if="detail.resolutionNote">
-            <dt>Ghi chú</dt>
-            <dd class="note">
-              {{ detail.resolutionNote }}
-            </dd>
-          </template>
-        </dl>
-        <div class="drawer-actions">
-          <el-button
-            type="warning"
-            size="large"
-            :icon="Check"
-            :disabled="!andonActionsFor(detail.status).acknowledge || !!store.pending[detail.id]"
-            :loading="store.pending[detail.id] === 'acknowledge'"
-            @click="acknowledge(detail)"
-          >
-            Xác nhận
-          </el-button>
-          <el-button
-            type="success"
-            size="large"
-            :icon="CircleCheck"
-            :disabled="!andonActionsFor(detail.status).resolve || !!store.pending[detail.id]"
-            :loading="store.pending[detail.id] === 'resolve'"
-            @click="resolving = detail"
-          >
-            Xử lý
-          </el-button>
-        </div>
+        <AlertDetail
+          :alert="detail"
+          :pending="store.pending[detail.id]"
+          :current-user-id="auth.user?.id"
+          :current-user-name="auth.user?.displayName"
+          @acknowledge="acknowledge(detail)"
+          @resolve="resolving = detail"
+        />
       </template>
     </el-drawer>
 
@@ -497,46 +424,4 @@ const detail = computed(() => store.current);
   overflow-x: auto;
 }
 
-.drawer-tags {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.drawer-msg {
-  margin: 14px 0 18px;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 10px 12px;
-  margin: 0;
-  padding-top: 14px;
-  border-top: 1px solid $border;
-
-  dt {
-    color: $text-muted;
-  }
-
-  dd {
-    margin: 0;
-  }
-}
-
-.note {
-  white-space: pre-wrap;
-}
-
-.drawer-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 24px;
-
-  .el-button {
-    flex: 1;
-  }
-}
 </style>
