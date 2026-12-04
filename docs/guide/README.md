@@ -23,8 +23,8 @@ Mở http://localhost:5173, đăng nhập `supervisor` / `password`.
 | Đã có | Chưa có |
 |---|---|
 | Đăng nhập, phân quyền 3 role, tự refresh token | App mobile UniApp và offline sync phía client (`apps/mobile`) |
-| Dashboard realtime: KPI, lưới 50 máy, 4 biểu đồ ECharts | Biểu đồ Machine Status Timeline, Production Waterfall (#19) |
-| Danh sách và chi tiết máy (chi tiết cập nhật realtime) | Backend Spring Boot, MQTT, MySQL (Phase 5) |
+| Dashboard realtime: KPI, lưới 50 máy, 6 biểu đồ ECharts (gồm Machine Status Timeline, Production Waterfall) | Backend Spring Boot, MQTT, MySQL (Phase 5) |
+| Danh sách và chi tiết máy (chi tiết cập nhật realtime) | |
 | Andon: xác nhận, xử lý, badge và notification realtime | |
 | Jobs: Start / Pause / Resume / Stop theo state machine, cập nhật realtime | |
 
