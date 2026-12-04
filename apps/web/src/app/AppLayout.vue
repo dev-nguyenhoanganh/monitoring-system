@@ -2,6 +2,7 @@
 import { ArrowDown, Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useAndonBadge } from '@/features/andon/useAndonBadge';
 import { appRoutes } from '@/router';
 import { ROLE_LABELS } from '@/router/access';
 import { useAuthStore } from '@/stores/auth';
@@ -13,6 +14,7 @@ const route = useRoute();
 const router = useRouter();
 
 const menu = computed(() => buildMenu(appRoutes, auth.roles));
+const menuBadges = useAndonBadge();
 // /machines/MCH-001 vẫn sáng mục "Máy móc".
 const activeMenu = computed(() => menu.value.find((m) => route.path === m.path || route.path.startsWith(`${m.path}/`))?.path ?? '');
 
@@ -143,8 +145,18 @@ async function logout() {
             :index="item.path"
           >
             <el-icon><component :is="item.icon" /></el-icon>
+            <span
+              v-if="collapsed && menuBadges[item.path]"
+              class="menu-dot"
+              :aria-label="`${menuBadges[item.path]} mục cần xử lý`"
+            />
             <template #title>
               {{ item.label }}
+              <span
+                v-if="menuBadges[item.path]"
+                class="menu-badge num"
+                :data-testid="`menu-badge-${item.path.slice(1)}`"
+              >{{ menuBadges[item.path] }}</span>
             </template>
           </el-menu-item>
         </el-menu>
@@ -286,6 +298,29 @@ async function logout() {
     margin: 2px 6px;
     padding: 0 !important;
     justify-content: center;
+  }
+
+  :deep(.menu-badge) {
+    margin-left: auto;
+    min-width: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #d93025;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+  }
+
+  :deep(.menu-dot) {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #d93025;
   }
 
   :deep(.el-menu-item.is-active) {

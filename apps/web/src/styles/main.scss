@@ -83,3 +83,11 @@ body {
   border: 1px solid $border;
   border-radius: $radius;
 }
+
+// Drawer chi tiết (Andon, Jobs): header gọn hơn mặc định của Element Plus.
+.el-drawer.fp-drawer .el-drawer__header {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 650;
+  color: $text;
+}

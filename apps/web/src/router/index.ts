@@ -42,15 +42,13 @@ export const appRoutes: RouteRecordRaw[] = [
   {
     path: 'andon',
     name: 'andon',
-    component: () => import('@/components/ComingSoon.vue'),
-    props: { title: 'Andon', issue: 7, description: 'Danh sách cảnh báo, xác nhận và xử lý cảnh báo.' },
+    component: () => import('@/features/andon/AndonView.vue'),
     meta: { title: 'Andon', roles: SUPERVISION, menu: { label: 'Andon', icon: Bell } },
   },
   {
     path: 'jobs',
     name: 'jobs',
-    component: () => import('@/components/ComingSoon.vue'),
-    props: { title: 'Jobs', issue: 7, description: 'Danh sách Job và lịch sử thao tác.' },
+    component: () => import('@/features/jobs/JobsView.vue'),
     meta: { title: 'Jobs', menu: { label: 'Jobs', icon: Tickets } },
   },
   {
