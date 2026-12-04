@@ -1,6 +1,6 @@
 // Import ECharts theo module (tree-shaking): chỉ đăng ký chart/component dashboard dùng,
 // thay vì `import * as echarts from 'echarts'` (kéo cả thư viện ~1 MB).
-import { BarChart, LineChart, PieChart } from 'echarts/charts';
+import { BarChart, CustomChart, LineChart, PieChart } from 'echarts/charts';
 import {
   DatasetComponent,
   GridComponent,
@@ -14,6 +14,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 
 echarts.use([
   BarChart,
+  CustomChart,
   LineChart,
   PieChart,
   DatasetComponent,

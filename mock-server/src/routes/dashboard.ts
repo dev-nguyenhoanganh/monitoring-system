@@ -1,11 +1,21 @@
-import type { DashboardGroupBy, DashboardSummary, DowntimeEntry, OeeResult, ProductionPoint } from '@factory-pulse/contracts';
+import type {
+  DashboardGroupBy,
+  DashboardSummary,
+  DowntimeEntry,
+  MachineTimelineRow,
+  OeeResult,
+  ProductionPoint,
+  ProductionWaterfall,
+} from '@factory-pulse/contracts';
 import {
   countByStatus,
   downtimeStats,
   oeeForMachines,
   parseInterval,
+  productionWaterfall,
   syntheticOeeTrend,
   syntheticProduction,
+  timelineRows,
 } from '../domain/metrics';
 import { HttpError, type Ctx, type Router } from '../http/router';
 import { nowIso } from '../util';
@@ -81,5 +91,15 @@ export function registerDashboardRoutes(router: Router, { store }: Deps): void {
   router.on('GET', '/dashboard/downtime', { auth: ['ADMIN', 'SUPERVISOR'] }, (ctx): DowntimeEntry[] => {
     const { from, to } = scope(ctx);
     return downtimeStats(store, from, to);
+  });
+
+  router.on('GET', '/dashboard/timeline', { auth: ['ADMIN', 'SUPERVISOR'] }, (ctx): MachineTimelineRow[] => {
+    const { machines, from, to } = scope(ctx);
+    return timelineRows(store, machines, from, to);
+  });
+
+  router.on('GET', '/dashboard/waterfall', { auth: ['ADMIN', 'SUPERVISOR'] }, (ctx): ProductionWaterfall => {
+    const { machines, from, to } = scope(ctx);
+    return productionWaterfall(store, machines, from, to);
   });
 }

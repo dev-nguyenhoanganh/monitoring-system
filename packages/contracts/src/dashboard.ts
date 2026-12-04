@@ -1,5 +1,5 @@
 import type { IsoDateTime, TimeRangeQuery } from './common';
-import type { MachineStatus } from './machine';
+import type { MachineStatus, MachineTimelineSegment } from './machine';
 
 export interface DashboardSummary {
   totalMachines: number;
@@ -50,4 +50,30 @@ export interface DowntimeEntry {
   label: string;
   minutes: number;
   occurrences: number;
+}
+
+/** Một hàng của Machine Status Timeline (FR-03): các đoạn trạng thái của một máy, đã cắt theo khoảng thời gian. */
+export interface MachineTimelineRow {
+  machineId: string;
+  code: string;
+  lineId: string;
+  segments: MachineTimelineSegment[];
+}
+
+/**
+ * Production Waterfall (FR-03): sản lượng kế hoạch bị trừ dần bởi từng loại tổn thất OEE, còn lại sản phẩm đạt.
+ * Đơn vị: sản phẩm. `plannedOutput − availabilityLoss − performanceLoss − qualityLoss = goodOutput`.
+ */
+export interface ProductionWaterfall {
+  /** Thời gian chạy theo kế hoạch × tốc độ lý tưởng. */
+  plannedOutput: number;
+  /** Mất do máy không chạy (dừng, chờ, mất tín hiệu). */
+  availabilityLoss: number;
+  /** Mất do chạy chậm hơn tốc độ lý tưởng. */
+  performanceLoss: number;
+  /** Sản phẩm lỗi. */
+  qualityLoss: number;
+  goodOutput: number;
+  /** Mock: số liệu mô phỏng (FR-10 Important Note). */
+  simulated: boolean;
 }

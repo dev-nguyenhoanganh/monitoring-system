@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import type { DashboardSummary, DowntimeEntry, OeeResult, ProductionLine, ProductionPoint } from '@factory-pulse/contracts';
+import type {
+  DashboardSummary,
+  DowntimeEntry,
+  MachineTimelineRow,
+  OeeResult,
+  ProductionLine,
+  ProductionPoint,
+  ProductionWaterfall,
+} from '@factory-pulse/contracts';
 import { InfoFilled, Refresh } from '@element-plus/icons-vue';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -13,10 +21,12 @@ import { toAppError, type AppError } from '@/services/errors';
 import { useMachineFeed } from '@/stores/machines';
 import { formatNumber, formatTime } from '@/utils/format';
 import DowntimeParetoChart from './components/DowntimeParetoChart.vue';
+import MachineStatusTimelineChart from './components/MachineStatusTimelineChart.vue';
 import KpiCard from './components/KpiCard.vue';
 import MachineStatusGrid from './components/MachineStatusGrid.vue';
 import OeeTrendChart from './components/OeeTrendChart.vue';
 import ProductionTrendChart from './components/ProductionTrendChart.vue';
+import ProductionWaterfallChart from './components/ProductionWaterfallChart.vue';
 import StatusDonutChart from './components/StatusDonutChart.vue';
 import { computeKpis, formatPercent, rangeQuery, TIME_RANGES, type TimeRangeKey } from './metrics';
 
@@ -79,6 +89,9 @@ useRealtimeEvent('ANDON_ALERT_RESOLVED', () => refreshSummarySoon());
 const oee = shallowRef<OeeResult[]>([]);
 const production = shallowRef<ProductionPoint[]>([]);
 const downtime = shallowRef<DowntimeEntry[]>([]);
+const timeline = shallowRef<MachineTimelineRow[]>([]);
+const waterfall = shallowRef<ProductionWaterfall | null>(null);
+const chartsFrom = ref(Date.now());
 const chartsLoading = ref(false);
 const chartsError = ref<AppError | null>(null);
 const chartsAt = ref<number | null>(null);
@@ -88,15 +101,20 @@ async function loadCharts() {
   chartsLoading.value = true;
   const q = { ...rangeQuery(range.value), lineId: lineId.value || undefined };
   try {
-    const [o, p, d] = await Promise.all([
+    const [o, p, d, tl, wf] = await Promise.all([
       dashboardApi.oee({ ...q, groupBy: 'line' }),
       dashboardApi.production(q),
       dashboardApi.downtime(q),
+      dashboardApi.timeline(q),
+      dashboardApi.waterfall(q),
     ]);
     if (seq !== chartsSeq) return;
     oee.value = o;
     production.value = p;
     downtime.value = d;
+    timeline.value = tl;
+    waterfall.value = wf;
+    chartsFrom.value = Date.parse(q.from);
     chartsError.value = null;
     chartsAt.value = Date.now();
   } catch (err) {
@@ -357,17 +375,49 @@ const currentLineName = computed(() => (lineId.value ? (lineNames.value.get(line
       </section>
     </div>
 
+    <div class="row row-half">
+      <section class="panel box">
+        <div class="box-head">
+          <h2>Downtime Pareto <span class="muted count">(theo lý do dừng)</span></h2>
+          <span
+            v-if="chartsAt"
+            class="muted hint"
+          >Cập nhật <span class="num">{{ formatTime(new Date(chartsAt).toISOString()) }}</span> · tự làm mới mỗi 60 giây</span>
+        </div>
+        <DowntimeParetoChart
+          :entries="downtime"
+          :loading="chartsLoading && !downtime.length"
+        />
+      </section>
+      <section class="panel box">
+        <div class="box-head">
+          <h2>Production Waterfall <span class="muted count">(kế hoạch → tổn thất OEE → đạt)</span></h2>
+          <el-tag
+            v-if="waterfall?.simulated"
+            size="small"
+            type="info"
+            disable-transitions
+          >
+            Simulated
+          </el-tag>
+        </div>
+        <ProductionWaterfallChart
+          :data="waterfall"
+          :loading="chartsLoading && !waterfall"
+        />
+      </section>
+    </div>
+
     <section class="panel box">
       <div class="box-head">
-        <h2>Downtime Pareto <span class="muted count">(theo lý do dừng)</span></h2>
-        <span
-          v-if="chartsAt"
-          class="muted hint"
-        >Cập nhật <span class="num">{{ formatTime(new Date(chartsAt).toISOString()) }}</span> · tự làm mới mỗi 60 giây</span>
+        <h2>Machine Status Timeline <span class="muted count">({{ timeline.length }} máy)</span></h2>
+        <span class="muted hint">Mock chỉ có lịch sử từ lúc server khởi động · di chuột vào thanh để xem thời lượng</span>
       </div>
-      <DowntimeParetoChart
-        :entries="downtime"
-        :loading="chartsLoading && !downtime.length"
+      <MachineStatusTimelineChart
+        :rows="timeline"
+        :from-ms="chartsFrom"
+        :now-ms="chartsAt ?? chartsFrom"
+        :loading="chartsLoading && !timeline.length"
       />
     </section>
   </div>

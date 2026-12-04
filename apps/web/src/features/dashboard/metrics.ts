@@ -1,4 +1,11 @@
-import { MACHINE_STATUSES, type DowntimeEntry, type Machine, type MachineStatus } from '@factory-pulse/contracts';
+import {
+  MACHINE_STATUSES,
+  type DowntimeEntry,
+  type Machine,
+  type MachineStatus,
+  type MachineTimelineRow,
+  type ProductionWaterfall,
+} from '@factory-pulse/contracts';
 
 export type TimeRangeKey = '4h' | '8h' | '24h';
 
@@ -52,3 +59,54 @@ export function toPareto(entries: readonly DowntimeEntry[]): ParetoRow[] {
 /** 0..1 → "72.4%". */
 export const formatPercent = (ratio: number | null | undefined, digits = 1) =>
   ratio === null || ratio === undefined || !Number.isFinite(ratio) ? '—' : `${(ratio * 100).toFixed(digits)}%`;
+
+// ---------- Machine Status Timeline ----------
+
+/** Một thanh trên timeline: [hàng, bắt đầu ms, kết thúc ms, trạng thái]. Đoạn đang mở kéo tới `nowMs`. */
+export type TimelineBar = [row: number, start: number, end: number, status: MachineStatus];
+
+export function toTimelineBars(rows: readonly MachineTimelineRow[], nowMs: number): TimelineBar[] {
+  const out: TimelineBar[] = [];
+  rows.forEach((row, i) => {
+    for (const seg of row.segments) {
+      const start = Date.parse(seg.from);
+      const end = seg.to ? Date.parse(seg.to) : nowMs;
+      if (end > start) out.push([i, start, end, seg.status]);
+    }
+  });
+  return out;
+}
+
+/** Mốc sớm nhất có dữ liệu (mock chỉ có timeline từ lúc server khởi động), để trục X không trống phần lớn. */
+export function timelineStart(rows: readonly MachineTimelineRow[], fallbackMs: number): number {
+  let min = Number.POSITIVE_INFINITY;
+  for (const row of rows) {
+    const first = row.segments[0];
+    if (first) min = Math.min(min, Date.parse(first.from));
+  }
+  return Number.isFinite(min) ? min : fallbackMs;
+}
+
+// ---------- Production Waterfall ----------
+
+export interface WaterfallBar {
+  key: 'planned' | 'availability' | 'performance' | 'quality' | 'good';
+  label: string;
+  /** Phần trong suốt bên dưới để thanh "treo" đúng chỗ. */
+  base: number;
+  value: number;
+  kind: 'total' | 'loss';
+}
+
+/** Kế hoạch → trừ 3 loại tổn thất OEE → sản phẩm đạt. Tổn thất treo từ mức còn lại trước đó xuống. */
+export function toWaterfallBars(w: ProductionWaterfall): WaterfallBar[] {
+  const afterA = w.plannedOutput - w.availabilityLoss;
+  const afterP = afterA - w.performanceLoss;
+  return [
+    { key: 'planned', label: 'Kế hoạch', base: 0, value: w.plannedOutput, kind: 'total' },
+    { key: 'availability', label: 'Dừng máy', base: afterA, value: w.availabilityLoss, kind: 'loss' },
+    { key: 'performance', label: 'Chạy chậm', base: afterP, value: w.performanceLoss, kind: 'loss' },
+    { key: 'quality', label: 'Sản phẩm lỗi', base: w.goodOutput, value: w.qualityLoss, kind: 'loss' },
+    { key: 'good', label: 'Đạt', base: 0, value: w.goodOutput, kind: 'total' },
+  ];
+}
