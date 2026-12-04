@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => {
   const target = env.VITE_MOCK_TARGET || 'http://localhost:4000';
 
   return {
+    // Host dưới sub-path (GitHub Pages: https://<user>.github.io/<repo>/) → VITE_BASE=/<repo>/.
+    base: env.VITE_BASE || '/',
     plugins: [vue()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

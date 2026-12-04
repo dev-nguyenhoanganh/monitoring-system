@@ -8,6 +8,8 @@
     "dev": "vite",
     "dev:chaos": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "dev:demo": "vite --mode demo",
+    "build:demo": "vue-tsc --noEmit && vite build --mode demo",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run"
@@ -23,6 +25,7 @@
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
+    "@factory-pulse/mock-server": "workspace:*",
     "@types/node": "^22.19.1",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",

@@ -1,5 +1,5 @@
 import type { AndonAlert, Job, Machine, MachineStatus } from '@factory-pulse/contracts';
-import { hashPassword } from '../auth/password';
+import { hashPassword } from '#crypto';
 import type { Store } from '../domain/store';
 import { createRng, pick, round } from '../util';
 

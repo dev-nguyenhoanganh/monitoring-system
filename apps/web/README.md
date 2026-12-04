@@ -28,6 +28,8 @@ Hướng dẫn thao tác từng màn hình cho người dùng: [docs/guide](../.
 |---|---|
 | `pnpm dev` | Vite dev server, proxy `/api` và `/ws` tới mock-server |
 | `pnpm build` | `vue-tsc --noEmit` rồi `vite build` ra `dist/` |
+| `pnpm build:demo` | Bản demo tĩnh, mock chạy trong trình duyệt (xem mục "Bản demo tĩnh") |
+| `pnpm dev:demo` | Dev server ở chế độ demo, không cần chạy mock-server |
 | `pnpm preview` | Serve thử bản build |
 | `pnpm typecheck` | Chỉ type-check |
 | `pnpm test` | Vitest (jsdom) |
@@ -41,6 +43,7 @@ Xem `.env.example`. Muốn đổi thì tạo `.env.local` (không commit).
 | `VITE_API_BASE` | `/api/v1` | Base URL REST mà browser gọi |
 | `VITE_MOCK_TARGET` | `http://localhost:4000` | Đích proxy của Vite dev server cho `/api` và `/ws` |
 | `VITE_WS_URL` | (trống) | URL WebSocket đầy đủ, ví dụ `wss://api.example.com/ws`. Trống = `ws(s)://<host trang>/ws` qua proxy |
+| `VITE_BASE` | `/` | Base path lúc build, ví dụ `/monitoring-system/` khi host dưới sub-path (GitHub Pages) |
 
 ## Cấu trúc
 
@@ -57,6 +60,7 @@ src/
     device.ts             deviceId `WEB-<uuid>` gửi khi login
     api/                  auth, machines, jobs, dashboard
   realtime/               WebSocket client dùng chung (TS thuần) + composable Vue — xem mục "Realtime"
+  demo/                   chỉ có trong bản demo: axios adapter + WebSocket giả nối với mock-server chạy trong tab
   charts/                 ECharts import theo module, useECharts, BaseChart.vue
   stores/machines.ts      Map<machineId, MachineState> realtime cho dashboard
   features/
@@ -69,6 +73,29 @@ src/
   styles/                 tokens + global SCSS
   utils/                  storage (localStorage an toàn), format
 ```
+
+## Bản demo tĩnh (#29)
+
+GitHub Pages hay Firebase Hosting chỉ phục vụ file tĩnh, không chạy được `mock-server`. Bản demo đóng gói lõi của mock-server (`@factory-pulse/mock-server/core`: store, seed, simulator, routes, Hub) vào bundle và chạy ngay trong tab.
+
+```bash
+# Từ root repo. Host dưới sub-path (https://<user>.github.io/monitoring-system/):
+VITE_BASE=/monitoring-system/ pnpm build:demo
+# Host ở root domain (Firebase Hosting): bỏ VITE_BASE
+pnpm build:demo
+```
+
+Upload `apps/web/dist/` lên static host bất kỳ. Không cần cấu hình rewrite.
+
+Cách hoạt động (`src/demo/`, chỉ load khi `import.meta.env.MODE === 'demo'`):
+
+- REST: `services/http.ts` gắn axios adapter `demo/axios-adapter.ts` → gọi `router.dispatch()` của mock (thêm latency 50–150 ms). Interceptor token/refresh/retry vẫn chạy như với server thật.
+- WebSocket: `main.ts` gọi `setSocketFactory()` với `DemoSocket` → nối realtime client với `Hub` trong tab. Message WELCOME, SUBSCRIBE, event, HEARTBEAT giữ nguyên protocol.
+- `node:crypto` → `mock-server/src/platform/crypto.browser.ts` (SHA-256/HMAC bằng JS thuần, password "hash" giả). Vite chọn file này nhờ điều kiện `browser` trong field `imports` (`#crypto`) của `mock-server/package.json`.
+- Router dùng hash history (`/#/machines`) → F5 ở mọi trang vẫn chạy trên host không có rewrite.
+- Header và trang login có nhãn "Demo". Không có chaos, không lưu gì: tải lại trang là seed lại dữ liệu (token cũ hết hạn thì đăng nhập lại).
+
+Build thường (`pnpm build`) loại bỏ nhánh demo lúc build, bundle không chứa mã mock. Bản demo lớn hơn khoảng 50 KB JS (≈ 20 KB gzip).
 
 ## Luồng token (FR-01)
 

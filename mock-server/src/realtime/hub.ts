@@ -1,9 +1,5 @@
-import type { IncomingMessage } from 'node:http';
-import type { Duplex } from 'node:stream';
-import { WebSocket, WebSocketServer } from 'ws';
 import {
   WS_CLOSE_CODES,
-  WS_PATH,
   type AccessTokenClaims,
   type ClientMessage,
   type ServerMessage,
@@ -18,9 +14,31 @@ import type { EventBus } from '../domain/events';
 import type { Store } from '../domain/store';
 import { newId, nowIso } from '../util';
 
+/**
+ * Phần tối thiểu của một kết nối mà Hub cần. Hub không biết transport:
+ * - Server Node: `ws-gateway.ts` bọc socket của thư viện `ws`.
+ * - Bản demo web: socket giả trong cùng tab (apps/web/src/demo).
+ */
+export interface HubSocket {
+  isOpen(): boolean;
+  send(data: string): void;
+  close(code: number, reason: string): void;
+  /** Cắt ngay, không bắt tay đóng (giống mất mạng). */
+  terminate(): void;
+  /** Ping tầng protocol; transport gọi `HubConnection.pong()` khi nhận pong. */
+  ping(): void;
+}
+
+/** Transport báo lại cho Hub những gì xảy ra trên kết nối. */
+export interface HubConnection {
+  receive(raw: string): void;
+  pong(): void;
+  closed(): void;
+}
+
 interface Client {
   id: string;
-  ws: WebSocket;
+  ws: HubSocket;
   user: AccessTokenClaims;
   channels: Set<WsChannel>;
   /** Trả lời ping của ws (tầng protocol) trong chu kỳ heartbeat vừa rồi. */
@@ -39,7 +57,6 @@ const CHANNEL_RE = /^(factory:[\w-]+|machine:[\w-]+|jobs)$/;
  * - Chaos: gửi trùng, gửi trễ (sai thứ tự), ngắt kết nối, "chết im".
  */
 export class Hub {
-  private readonly wss = new WebSocketServer({ noServer: true });
   private readonly clients = new Map<string, Client>();
   private readonly timers: NodeJS.Timeout[] = [];
   /** Timer của message bị chaos giữ lại, cần dọn khi close(). */
@@ -53,16 +70,6 @@ export class Hub {
     bus.subscribe((event) => this.broadcast(event.type, event.payload, event.channels));
     this.timers.push(setInterval(() => this.heartbeat(), config.heartbeatIntervalMs));
     this.timers.push(setInterval(() => this.chaosDisconnect(), 1000));
-  }
-
-  /** Gắn vào sự kiện 'upgrade' của http server. */
-  handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    if (url.pathname !== WS_PATH) {
-      socket.destroy();
-      return;
-    }
-    this.wss.handleUpgrade(req, socket, head, (ws) => this.onConnection(ws, url.searchParams.get('token')));
   }
 
   clientCount(): number {
@@ -80,34 +87,38 @@ export class Hub {
     for (const t of this.delayed) clearTimeout(t);
     this.delayed.clear();
     for (const client of this.clients.values()) client.ws.close(WS_CLOSE_CODES.SERVER_SHUTDOWN, 'server shutdown');
-    this.wss.close();
   }
 
-  private onConnection(ws: WebSocket, token: string | null): void {
+  /**
+   * Kết nối mới (token lấy từ `?token=` lúc handshake). Token không hợp lệ → đóng socket và trả `null`;
+   * hợp lệ → gửi WELCOME và trả `HubConnection` để transport chuyển message/pong/close vào.
+   */
+  connect(ws: HubSocket, token: string | null): HubConnection | null {
     const result = token ? verifyJwt(token, config.jwtSecret) : null;
     if (!result || !result.ok) {
       const expired = result && !result.ok && result.reason === 'EXPIRED';
       ws.close(expired ? WS_CLOSE_CODES.TOKEN_EXPIRED : WS_CLOSE_CODES.UNAUTHENTICATED, expired ? 'token expired' : 'unauthenticated');
-      return;
+      return null;
     }
 
     const client: Client = { id: newId(), ws, user: result.claims, channels: new Set(), alive: true, silenced: false };
     this.clients.set(client.id, client);
     if (config.logRequests) console.log(`[ws] + ${client.user.username} (${this.clients.size} clients)`);
 
-    ws.on('pong', () => (client.alive = true));
-    ws.on('message', (data) => this.onMessage(client, data.toString()));
-    ws.on('close', () => {
-      this.clients.delete(client.id);
-      if (config.logRequests) console.log(`[ws] - ${client.user.username} (${this.clients.size} clients)`);
-    });
-    ws.on('error', (err) => console.warn('[ws] error', err.message));
-
     this.send(client, 'WELCOME', {
       userId: client.user.sub,
       heartbeatIntervalMs: config.heartbeatIntervalMs,
       serverTime: nowIso(),
     });
+
+    return {
+      receive: (raw) => this.onMessage(client, raw),
+      pong: () => (client.alive = true),
+      closed: () => {
+        this.clients.delete(client.id);
+        if (config.logRequests) console.log(`[ws] - ${client.user.username} (${this.clients.size} clients)`);
+      },
+    };
   }
 
   private onMessage(client: Client, raw: string): void {
@@ -194,14 +205,14 @@ export class Hub {
   }
 
   private deliver(client: Client, message: ServerMessage, allowChaos = true): void {
-    if (client.silenced || client.ws.readyState !== WebSocket.OPEN) return;
+    if (client.silenced || !client.ws.isOpen()) return;
     const data = JSON.stringify(message);
     const chaos = getChaos().ws;
 
     if (allowChaos && roll(chaos.outOfOrderRate)) {
       const timer = setTimeout(() => {
         this.delayed.delete(timer);
-        if (!client.silenced && client.ws.readyState === WebSocket.OPEN) client.ws.send(data);
+        if (!client.silenced && client.ws.isOpen()) client.ws.send(data);
       }, chaos.outOfOrderDelayMs);
       this.delayed.add(timer);
       return;

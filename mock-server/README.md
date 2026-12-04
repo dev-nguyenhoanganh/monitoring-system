@@ -82,15 +82,19 @@ curl -X POST http://localhost:4000/__ws/drop-all   # ngắt mọi WS ngay để 
 
 ```text
 src/
-  main.ts / app.ts        khởi động, nối các phần
+  main.ts                 khởi động server Node
+  core.ts                 lõi không phụ thuộc Node: store, seed, bus, Hub, simulator, router (bản demo web dùng lại)
+  app.ts                  gắn lõi vào node:http + ws
   config.ts / chaos.ts    cấu hình và chaos runtime
-  auth/                   JWT HS256 tối giản, hash password bằng scrypt
-  http/router.ts          router nhỏ: params, JSON body, auth theo role, ApiError, CORS
+  platform/               crypto.ts (node:crypto) và crypto.browser.ts; code khác import qua `#crypto`
+  auth/                   JWT HS256 tối giản
+  http/router.ts          router nhỏ, không phụ thuộc transport: `dispatch({ method, url, headers, body })` → `{ status, body }`
+  http/node-adapter.ts    node:http → router: CORS, đọc body, ghi JSON, log
   routes/                 mỗi nhóm API một file
   domain/                 store trong bộ nhớ, state machine Job, sync service, metrics OEE, event bus
-  realtime/               WebSocket hub và simulator telemetry
+  realtime/               hub.ts (kênh, quyền, heartbeat, chaos qua interface `HubSocket`), ws-gateway.ts (transport `ws`), simulator telemetry
   data/seed.ts            50 máy, 3 user, 30 Job, alert ban đầu (deterministic)
-test/                     Vitest: state machine, JWT, sync (kịch bản FR-08), REST, WS
+test/                     Vitest: state machine, JWT, sync (kịch bản FR-08), REST, WS, lõi transport-free (core.test.ts)
 ```
 
 OEE, production trend và downtime là **số liệu mô phỏng** (`simulated: true`) theo lịch 3 ca × 8 giờ, ideal speed 1500 sp/giờ (FR-10 Important Note).

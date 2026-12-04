@@ -1,4 +1,3 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AccessTokenClaims, ApiError, ApiErrorCode, Role } from '@factory-pulse/contracts';
 import { getChaos, roll } from '../chaos';
 import { config } from '../config';
@@ -16,9 +15,28 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * Request không gắn với transport nào: adapter node:http (`node-adapter.ts`)
+ * và bản demo chạy trong trình duyệt (apps/web/src/demo) đều tạo được.
+ */
+export interface PlainRequest {
+  method: string;
+  /** Path + query, ví dụ `/api/v1/machines?page=2`. */
+  url: string;
+  /** Tên header viết thường (giống node:http). */
+  headers: Record<string, string | undefined>;
+  /** Body dạng text (JSON), chưa parse. */
+  body?: string;
+}
+
+export interface PlainResponse {
+  status: number;
+  /** `undefined` = không có body (204). Có giá trị → gửi dạng JSON. */
+  body?: unknown;
+}
+
 export interface Ctx {
-  req: IncomingMessage;
-  res: ServerResponse;
+  headers: PlainRequest['headers'];
   params: Record<string, string>;
   query: URLSearchParams;
   body: unknown;
@@ -47,8 +65,6 @@ interface Route {
   options: RouteOptions;
 }
 
-const MAX_BODY_BYTES = 1024 * 1024;
-
 export class Router {
   private routes: Route[] = [];
 
@@ -64,49 +80,34 @@ export class Router {
     return this;
   }
 
-  async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    setCors(res);
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204).end();
-      return;
-    }
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    const started = Date.now();
-
+  /** Lõi xử lý, không phụ thuộc transport: match → chaos → parse body → auth → handler → `{ status, body }`. */
+  async dispatch(req: PlainRequest): Promise<PlainResponse> {
+    const url = new URL(req.url, 'http://localhost');
     try {
-      const match = this.match(req.method ?? 'GET', url.pathname);
+      const match = this.match(req.method, url.pathname);
       if (!match) throw new HttpError(404, 'NOT_FOUND', `Không có route ${req.method} ${url.pathname}`);
       const { route, params } = match;
 
       if (!route.options.noChaos) await applyRestChaos();
 
       const ctx: Ctx = {
-        req,
-        res,
+        headers: req.headers,
         params,
         query: url.searchParams,
-        body: await readJson(req),
+        body: parseJson(req),
         user: undefined as unknown as AccessTokenClaims,
       };
-      if (route.options.auth) ctx.user = authenticate(req, route.options.auth);
+      if (route.options.auth) ctx.user = authenticate(req.headers.authorization, route.options.auth);
 
       const result = await route.handler(ctx);
-      if (result === undefined) res.writeHead(204).end();
-      else if (typeof result === 'object' && result !== null && STATUS in result) {
+      if (result === undefined) return { status: 204 };
+      if (typeof result === 'object' && result !== null && STATUS in result) {
         const r = result as { [STATUS]: number; body: unknown };
-        sendJson(res, r[STATUS], r.body);
-      } else sendJson(res, 200, result);
-    } catch (err) {
-      const traceId = newId();
-      if (err instanceof HttpError) {
-        const body: ApiError = { code: err.code, message: err.message, traceId, ...(err.details ? { details: err.details } : {}) };
-        sendJson(res, err.status, body);
-      } else {
-        console.error(`[http] ${traceId}`, err);
-        sendJson(res, 500, { code: 'INTERNAL_ERROR', message: 'Lỗi server', traceId } satisfies ApiError);
+        return { status: r[STATUS], body: r.body };
       }
-    } finally {
-      if (config.logRequests) console.log(`[http] ${req.method} ${url.pathname} → ${res.statusCode} (${Date.now() - started}ms)`);
+      return { status: 200, body: result };
+    } catch (err) {
+      return errorResponse(err);
     }
   }
 
@@ -129,36 +130,27 @@ export class Router {
   }
 }
 
-function setCors(res: ServerResponse): void {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type,X-Device-Id');
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify(body));
-}
-
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  if (req.method === 'GET' || req.method === 'HEAD') return undefined;
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'VALIDATION_ERROR', 'Body quá lớn');
-    chunks.push(chunk as Buffer);
+/** HttpError → body `ApiError` đúng contract; lỗi khác → 500. */
+export function errorResponse(err: unknown): PlainResponse {
+  const traceId = newId();
+  if (err instanceof HttpError) {
+    const body: ApiError = { code: err.code, message: err.message, traceId, ...(err.details ? { details: err.details } : {}) };
+    return { status: err.status, body };
   }
-  if (chunks.length === 0) return undefined;
+  console.error(`[http] ${traceId}`, err);
+  return { status: 500, body: { code: 'INTERNAL_ERROR', message: 'Lỗi server', traceId } satisfies ApiError };
+}
+
+function parseJson(req: PlainRequest): unknown {
+  if (req.method === 'GET' || req.method === 'HEAD' || !req.body) return undefined;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(req.body);
   } catch {
     throw new HttpError(400, 'VALIDATION_ERROR', 'Body không phải JSON hợp lệ');
   }
 }
 
-function authenticate(req: IncomingMessage, required: true | Role[]): AccessTokenClaims {
-  const header = req.headers.authorization ?? '';
+function authenticate(header = '', required: true | Role[]): AccessTokenClaims {
   const [scheme, token] = header.split(' ');
   if (scheme !== 'Bearer' || !token) throw new HttpError(401, 'UNAUTHENTICATED', 'Thiếu Bearer token');
   const result = verifyJwt(token, config.jwtSecret);
