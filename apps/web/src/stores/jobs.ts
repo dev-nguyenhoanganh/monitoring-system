@@ -8,7 +8,7 @@ import { upsertIntoPage } from '@/utils/page-upsert';
 
 /**
  * State trang Jobs.
- * Điểm nối realtime: WS `JOB_STATUS_CHANGED` → `upsertJob(payload)` (payload là Job đầy đủ);
+ * Realtime (JobsView): WS `JOB_STATUS_CHANGED` → `upsertJob(payload)` (payload là Job đầy đủ);
  * reconnect WS → `reload({ silent: true })` + `refreshCurrent()`.
  */
 export const useJobsStore = defineStore('jobs', () => {
