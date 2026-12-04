@@ -95,7 +95,11 @@ pnpm web                             # terminal 2
 - Mức độ hiển thị bằng **icon + chữ + màu** (không chỉ màu, cho người mù màu): Nghiêm trọng (dấu ×), Cảnh báo (dấu !), Thông tin (chữ i).
 - Chỉ **Operator** thấy nút Start / Pause / Resume / Stop; nút bật theo state machine FR-06 (`features/jobs/job-actions.ts`, mirror `mock-server/src/domain/job-state.ts`). Pause bắt buộc chọn lý do (`GET /downtime-reasons`), Stop phải xác nhận.
 - Mỗi thao tác gửi `eventId` UUID mới + `timestamp`; nút bị khoá khi request đang bay (chống double-submit). Lỗi `409` → hiện message server và tải lại Job/alert.
-- Dữ liệu nằm trong Pinia store `stores/andon.ts`, `stores/jobs.ts`. Tạm thời tự làm mới bằng REST mỗi 10 giây khi tab đang hiển thị (`composables/usePolling.ts`). Khi nối WebSocket: `ANDON_ALERT_*` → `useAndonStore().upsertAlert(alert)`, `JOB_STATUS_CHANGED` → `useJobsStore().upsertJob(job)`; sau reconnect gọi `reload({ silent: true })`.
+- Dữ liệu nằm trong Pinia store `stores/andon.ts`, `stores/jobs.ts`, cập nhật realtime qua WebSocket (#18):
+  - `ANDON_ALERT_*` (kênh `factory:<id>`) → `useAndonStore().upsertAlert(alert)`, xử lý một chỗ trong `useAndonBadge` (AppLayout) nên badge cập nhật ở mọi trang. Alert mới hiện notification góc phải dưới; `CRITICAL` giữ đến khi đóng, bấm vào để mở `/andon`.
+  - `JOB_STATUS_CHANGED` (kênh `jobs`) → `useJobsStore().upsertJob(job)` khi đang ở trang Jobs.
+  - Sau reconnect (`useResync`): `reload({ silent: true })`, `refreshOpenCount()`, `refreshCurrent()`.
+  - REST poll mỗi 60 giây làm lưới an toàn khi lỡ event.
 
 ## Realtime (FR-05, ADR-0002)
 

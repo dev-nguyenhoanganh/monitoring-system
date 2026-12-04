@@ -10,7 +10,7 @@ export type AndonActionKind = 'acknowledge' | 'resolve';
 
 /**
  * State trang Andon + số alert OPEN cho badge menu.
- * Điểm nối realtime: WS `ANDON_ALERT_CREATED | ACKNOWLEDGED | RESOLVED` → `upsertAlert(payload)`;
+ * Realtime (useAndonBadge): WS `ANDON_ALERT_CREATED | ACKNOWLEDGED | RESOLVED` → `upsertAlert(payload)`;
  * reconnect WS → `reload({ silent: true })` + `refreshOpenCount()` để resync.
  */
 export const useAndonStore = defineStore('andon', () => {
