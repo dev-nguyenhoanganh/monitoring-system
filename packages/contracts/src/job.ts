@@ -40,6 +40,12 @@ export interface JobActionRequest {
   reasonCode?: string;
   /** Có thể gửi kèm khi STOP. */
   actualQuantity?: number;
+  /**
+   * Sequence của thao tác trong stream (deviceId, jobId), dùng chung bộ đếm với sync offline.
+   * Gửi kèm (cùng header `X-Device-Id`) khi client vừa có thể thao tác online vừa offline,
+   * để event offline tiếp theo không bị server coi là "thiếu sequence".
+   */
+  sequence?: number;
 }
 
 export interface JobEvent {

@@ -1,4 +1,4 @@
-import type { SyncBatchRequest, SyncEvent, SyncEventResult } from '@factory-pulse/contracts';
+import type { AccessTokenClaims, SyncBatchRequest, SyncEvent, SyncEventResult } from '@factory-pulse/contracts';
 import { roll, getChaos } from '../chaos';
 import { nowIso } from '../util';
 import type { EventBus } from './events';
@@ -21,41 +21,68 @@ export function validateSyncEvent(e: unknown): string | null {
 
 const streamKey = (deviceId: string, jobId: string) => `${deviceId}|${jobId}`;
 
+/** Người gửi batch: claims của access token. */
+export interface SyncActor {
+  sub: string;
+  roles: AccessTokenClaims['roles'];
+  factoryIds: string[];
+}
+
 /**
  * Xử lý batch sync (FR-08):
- * - Idempotent theo eventId (gửi lại → SYNCED, duplicate: true).
+ * - Idempotent theo eventId (gửi lại đúng event cũ → SYNCED, duplicate: true;
+ *   cùng eventId nhưng khác Job/thao tác → CONFLICT, không bỏ qua im lặng).
  * - Thứ tự theo stream (deviceId, jobId): sort theo sequence; thiếu sequence → FAILED để client gửi lại đủ.
  * - Event FAILED chặn các event sau nó trong cùng stream (không được xử lý vượt thứ tự).
- * - Vi phạm nghiệp vụ → CONFLICT (không bị bỏ qua im lặng).
- * - Kết quả trả theo đúng thứ tự event trong request.
+ * - Vi phạm nghiệp vụ → CONFLICT. Sai quyền / sai dữ liệu → FAILED không retry.
+ * - Kết quả trả theo đúng vị trí event trong request.
  */
 export function processSyncBatch(
   store: Store,
   bus: EventBus,
   request: SyncBatchRequest,
-  operatorId: string,
+  actor: SyncActor,
 ): SyncEventResult[] {
-  const results = new Map<string, SyncEventResult>();
-  const streams = new Map<string, SyncEvent[]>();
+  const results: Array<SyncEventResult | undefined> = new Array(request.events.length);
+  const streams = new Map<string, Array<{ index: number; event: SyncEvent }>>();
+  const seenInBatch = new Set<string>();
+  const reject = (index: number, eventId: string, reason: string) => {
+    results[index] = { eventId, status: 'FAILED', reason, retryable: false };
+  };
 
-  for (const [i, raw] of request.events.entries()) {
+  for (const [index, raw] of request.events.entries()) {
+    const eventId = typeof raw?.eventId === 'string' ? raw.eventId : `invalid-${index}`;
     const error = validateSyncEvent(raw);
-    const eventId = typeof raw?.eventId === 'string' ? raw.eventId : `invalid-${i}`;
     if (error) {
-      results.set(eventId, { eventId, status: 'FAILED', reason: error, retryable: false });
+      reject(index, eventId, error);
       continue;
     }
+    if (seenInBatch.has(raw.eventId)) {
+      reject(index, eventId, 'eventId bị lặp trong cùng batch');
+      continue;
+    }
+    seenInBatch.add(raw.eventId);
     if (raw.deviceId !== request.deviceId) {
-      results.set(eventId, { eventId, status: 'FAILED', reason: 'deviceId của event khác deviceId của batch', retryable: false });
+      reject(index, eventId, 'deviceId của event khác deviceId của batch');
       continue;
     }
-    if (raw.operatorId !== operatorId) {
-      results.set(eventId, { eventId, status: 'FAILED', reason: 'operatorId không khớp với user đăng nhập', retryable: false });
+    if (raw.operatorId !== actor.sub) {
+      reject(index, eventId, 'operatorId không khớp với user đăng nhập');
+      continue;
+    }
+    const job = store.jobs.get(raw.jobId);
+    const machine = job ? store.machines.get(job.machineId) : undefined;
+    if (!job || !machine || !store.canAccessMachine(actor, machine)) {
+      reject(index, eventId, `Không tìm thấy Job ${raw.jobId} trong phạm vi được giao`);
+      continue;
+    }
+    if (raw.machineId !== job.machineId) {
+      reject(index, eventId, `machineId ${raw.machineId} không khớp với máy của Job (${job.machineId})`);
       continue;
     }
     const key = streamKey(raw.deviceId, raw.jobId);
     const list = streams.get(key) ?? [];
-    list.push(raw);
+    list.push({ index, event: raw });
     streams.set(key, list);
   }
 
@@ -63,53 +90,62 @@ export function processSyncBatch(
   let conflicts = 0;
   let failed = 0;
 
-  for (const [key, events] of streams) {
-    events.sort((a, b) => a.sequence - b.sequence);
+  for (const [key, items] of streams) {
+    items.sort((a, b) => a.event.sequence - b.event.sequence);
     const state = store.syncStreams.get(key) ?? { lastSequence: 0 };
     let blockedBy: string | null = null;
 
-    for (const event of events) {
+    for (const { index, event } of items) {
       const already = store.jobEvents.get(event.eventId);
       if (already) {
-        results.set(event.eventId, { eventId: event.eventId, status: 'SYNCED', duplicate: true });
+        if (already.jobId !== event.jobId || already.action !== event.eventType) {
+          results[index] = {
+            eventId: event.eventId,
+            status: 'CONFLICT',
+            reason: `eventId đã được dùng cho ${already.action} ${already.jobId}`,
+          };
+          conflicts++;
+          continue;
+        }
+        results[index] = { eventId: event.eventId, status: 'SYNCED', duplicate: true };
         state.lastSequence = Math.max(state.lastSequence, event.sequence);
         synced++;
         continue;
       }
       if (blockedBy) {
-        results.set(event.eventId, {
+        results[index] = {
           eventId: event.eventId,
           status: 'FAILED',
           reason: `Chờ event trước đó (${blockedBy}) được xử lý`,
           retryable: true,
-        });
+        };
         failed++;
         continue;
       }
       if (event.sequence <= state.lastSequence) {
         // eventId mới nhưng sequence đã dùng: client sinh trùng sequence → cần người xem.
-        results.set(event.eventId, {
+        results[index] = {
           eventId: event.eventId,
           status: 'CONFLICT',
           reason: `sequence ${event.sequence} đã được dùng (server đã tới ${state.lastSequence})`,
-        });
+        };
         conflicts++;
         continue;
       }
       if (event.sequence > state.lastSequence + 1) {
         blockedBy = event.eventId;
-        results.set(event.eventId, {
+        results[index] = {
           eventId: event.eventId,
           status: 'FAILED',
           reason: `Thiếu sequence ${state.lastSequence + 1} trước sequence ${event.sequence}`,
           retryable: true,
-        });
+        };
         failed++;
         continue;
       }
       if (roll(getChaos().sync.failRate)) {
         blockedBy = event.eventId;
-        results.set(event.eventId, { eventId: event.eventId, status: 'FAILED', reason: 'Chaos: lỗi tạm thời', retryable: true });
+        results[index] = { eventId: event.eventId, status: 'FAILED', reason: 'Chaos: lỗi tạm thời', retryable: true };
         failed++;
         continue;
       }
@@ -125,20 +161,22 @@ export function processSyncBatch(
       });
       state.lastSequence = event.sequence;
       if (outcome.ok) {
-        results.set(event.eventId, { eventId: event.eventId, status: 'SYNCED', duplicate: outcome.duplicate });
+        results[index] = { eventId: event.eventId, status: 'SYNCED', duplicate: outcome.duplicate };
         synced++;
       } else {
-        results.set(event.eventId, {
+        results[index] = {
           eventId: event.eventId,
           status: 'CONFLICT',
           reason: outcome.message,
           ...(outcome.job ? { serverJobStatus: outcome.job.status } : {}),
-        });
+        };
         conflicts++;
       }
     }
     store.syncStreams.set(key, state);
   }
+
+  failed += results.filter((r) => r?.status === 'FAILED' && !r.retryable).length;
 
   const device = store.deviceSync.get(request.deviceId) ?? { lastSyncedAt: null, processedEventCount: 0 };
   device.lastSyncedAt = nowIso();
@@ -147,10 +185,20 @@ export function processSyncBatch(
 
   bus.publish('SYNC_COMPLETED', { deviceId: request.deviceId, synced, conflicts, failed }, ['jobs']);
 
-  return request.events.map((raw, i) => {
-    const eventId = typeof raw?.eventId === 'string' ? raw.eventId : `invalid-${i}`;
-    return results.get(eventId) ?? { eventId, status: 'FAILED', reason: 'Không xử lý được', retryable: true };
-  });
+  return results.map(
+    (r, i) => r ?? { eventId: `invalid-${i}`, status: 'FAILED', reason: 'Không xử lý được', retryable: true },
+  );
+}
+
+/**
+ * Thao tác online (REST) có gửi kèm `sequence` + deviceId cũng phải đẩy stream sync lên,
+ * để event offline tiếp theo (sequence + 1) không bị chặn vì "thiếu sequence".
+ */
+export function advanceSyncStream(store: Store, deviceId: string, jobId: string, sequence: number): void {
+  const key = streamKey(deviceId, jobId);
+  const state = store.syncStreams.get(key) ?? { lastSequence: 0 };
+  state.lastSequence = Math.max(state.lastSequence, sequence);
+  store.syncStreams.set(key, state);
 }
 
 export function lastSequenceByJob(store: Store, deviceId: string): Record<string, number> {

@@ -46,6 +46,8 @@ export interface ServerEventMap {
   MACHINE_STATUS_CHANGED: MachineStatusChangedPayload;
   MACHINE_TELEMETRY_UPDATED: MachineTelemetry;
   ANDON_ALERT_CREATED: AndonAlert;
+  /** Không có trong danh sách event của SRS FR-05; thêm để các dashboard khác cập nhật khi có người acknowledge. */
+  ANDON_ALERT_ACKNOWLEDGED: AndonAlert;
   ANDON_ALERT_RESOLVED: AndonAlert;
   JOB_STATUS_CHANGED: Job;
   SYNC_COMPLETED: SyncCompletedPayload;

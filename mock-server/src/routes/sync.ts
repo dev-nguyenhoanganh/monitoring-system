@@ -14,13 +14,17 @@ export function registerSyncRoutes(router: Router, { store, bus }: Deps): void {
     if (input.events.length > MAX_BATCH) {
       throw new HttpError(400, 'VALIDATION_ERROR', `Tối đa ${MAX_BATCH} event mỗi batch`);
     }
-    const results = processSyncBatch(store, bus, { deviceId, events: input.events as SyncEvent[] }, user.sub);
+    const results = processSyncBatch(store, bus, { deviceId, events: input.events as SyncEvent[] }, user);
     return { results, serverTime: nowIso() };
   });
 
   router.on('GET', '/sync/status', { auth: true }, ({ query, user }): SyncStatusResponse => {
     const deviceId = query.get('deviceId') ?? user.deviceId;
     if (!deviceId) throw new HttpError(400, 'VALIDATION_ERROR', 'Cần query deviceId', { deviceId: 'required' });
+    const isManager = user.roles.includes('ADMIN') || user.roles.includes('SUPERVISOR');
+    if (!isManager && deviceId !== user.deviceId) {
+      throw new HttpError(403, 'FORBIDDEN', 'Chỉ xem được trạng thái sync của thiết bị đang đăng nhập');
+    }
     const state = store.deviceSync.get(deviceId);
     return {
       deviceId,

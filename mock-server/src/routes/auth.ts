@@ -56,6 +56,9 @@ export function registerAuthRoutes(router: Router, deps: Deps): void {
     const input = requireBody<LoginRequest>(body);
     const username = requireString(input.username, 'username');
     const password = requireString(input.password, 'password');
+    if (input.deviceId !== undefined && (typeof input.deviceId !== 'string' || input.deviceId.length > 100)) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'deviceId phải là chuỗi', { deviceId: 'invalid' });
+    }
     const user = store.findUserByUsername(username);
     if (!user || !verifyPassword(password, user.passwordHash)) {
       throw new HttpError(401, 'UNAUTHENTICATED', 'Sai username hoặc password');

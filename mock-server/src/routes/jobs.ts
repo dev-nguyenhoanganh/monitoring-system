@@ -1,5 +1,6 @@
 import type { Job, JobAction, JobActionRequest, JobStatus, Page } from '@factory-pulse/contracts';
 import { applyJobAction } from '../domain/job-service';
+import { advanceSyncStream } from '../domain/sync-service';
 import { HttpError, paginate, requireBody, requireString, type Ctx, type Router } from '../http/router';
 import type { Deps } from './deps';
 
@@ -52,17 +53,22 @@ export function registerJobRoutes(router: Router, deps: Deps): void {
     const timestamp = requireString(body.timestamp, 'timestamp');
     if (Number.isNaN(Date.parse(timestamp))) throw new HttpError(400, 'VALIDATION_ERROR', 'timestamp không phải ISO-8601');
 
+    if (body.sequence !== undefined && (!Number.isInteger(body.sequence) || body.sequence < 1)) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'sequence phải là số nguyên >= 1');
+    }
+    const deviceId = (ctx.req.headers['x-device-id'] as string | undefined) ?? ctx.user.deviceId ?? null;
     const outcome = applyJobAction(store, bus, {
       jobId: job.id,
       action,
       eventId,
       timestamp,
       operatorId: ctx.user.sub,
-      deviceId: (ctx.req.headers['x-device-id'] as string | undefined) ?? ctx.user.deviceId ?? null,
+      deviceId,
       ...(body.reasonCode ? { reasonCode: body.reasonCode } : {}),
       ...(typeof body.actualQuantity === 'number' ? { actualQuantity: body.actualQuantity } : {}),
     });
     if (!outcome.ok) throw new HttpError(STATUS_BY_CODE[outcome.code] ?? 400, outcome.code, outcome.message);
+    if (deviceId && body.sequence !== undefined) advanceSyncStream(store, deviceId, job.id, body.sequence);
     return outcome.job;
   });
 

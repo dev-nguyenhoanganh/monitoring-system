@@ -35,7 +35,7 @@ export function registerMachineRoutes(router: Router, { store }: Deps): void {
     const machine = getAccessibleMachine(ctx);
     const from = Date.parse(ctx.query.get('from') ?? '') || 0;
     const to = Date.parse(ctx.query.get('to') ?? '') || Number.POSITIVE_INFINITY;
-    const limit = Math.min(5000, Number(ctx.query.get('limit') ?? 500) || 500);
+    const limit = Math.min(5000, Math.max(1, Number(ctx.query.get('limit') ?? 500) || 500));
     const points = (store.telemetry.get(machine.id) ?? []).filter((p) => {
       const t = Date.parse(p.timestamp);
       return t >= from && t <= to;

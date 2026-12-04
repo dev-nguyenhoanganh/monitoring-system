@@ -116,7 +116,13 @@ export class Router {
       const m = route.pattern.exec(pathname);
       if (!m) continue;
       const params: Record<string, string> = {};
-      route.keys.forEach((key, i) => (params[key] = decodeURIComponent(m[i + 1]!)));
+      route.keys.forEach((key, i) => {
+        try {
+          params[key] = decodeURIComponent(m[i + 1]!);
+        } catch {
+          throw new HttpError(400, 'VALIDATION_ERROR', 'URL không hợp lệ');
+        }
+      });
       return { route, params };
     }
     return null;

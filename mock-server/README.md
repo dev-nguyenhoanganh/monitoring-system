@@ -40,6 +40,10 @@ Thêm ngoài SRS (mock tự thêm cho tiện): `GET /lines`, `GET /downtime-reas
 
 Lỗi luôn có dạng `ApiError { code, message, details?, traceId }`. Access token hết hạn → `401 TOKEN_EXPIRED`.
 
+Thao tác Job online và sync offline dùng chung bộ đếm `sequence` theo (deviceId, jobId). Client vừa online vừa offline nên gửi `sequence` trong body và header `X-Device-Id` khi gọi `POST /jobs/:id/<action>`, để event offline tiếp theo không bị coi là thiếu sequence.
+
+Operator chỉ thấy máy, Job, cảnh báo và telemetry WS của 10 máy được giao, kể cả khi subscribe kênh `factory:`.
+
 ## WebSocket
 
 `ws://localhost:4000/ws?token=<accessToken>`. Xem ADR-0002.
@@ -51,7 +55,7 @@ Lỗi luôn có dạng `ApiError { code, message, details?, traceId }`. Access t
 { "type": "MACHINE_TELEMETRY_UPDATED", "id": "…", "ts": "…", "payload": { "machineId": "MCH-001", "sequence": 42, … } }
 ```
 
-Server gửi: `WELCOME`, `HEARTBEAT` (mặc định 15s), `SUBSCRIBED`, `ERROR`, và các event của FR-05.
+Server gửi: `WELCOME`, `HEARTBEAT` (mặc định 15s), `SUBSCRIBED`, `ERROR`, các event của FR-05, và thêm `ANDON_ALERT_ACKNOWLEDGED` (ngoài SRS).
 
 ## Chaos mode
 

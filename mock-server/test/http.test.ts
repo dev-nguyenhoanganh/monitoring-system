@@ -58,4 +58,46 @@ describe('REST API', () => {
     expect(pause.status).toBe(400);
     expect(pause.body.code).toBe('VALIDATION_ERROR');
   });
+
+  it('START online kèm sequence đẩy stream sync, PAUSE offline sequence 2 không bị chặn', async () => {
+    const op = await t.login('operator', 'DEVICE-MIX');
+    const start = await t.call<Job>('POST', '/api/v1/jobs/JOB-003/start', {
+      token: op.accessToken,
+      body: { eventId: 'evt-mix-1', timestamp: new Date().toISOString(), sequence: 1 },
+    });
+    expect(start.status).toBe(200);
+    const sync = await t.call<{ results: Array<{ status: string }> }>('POST', '/api/v1/sync/events', {
+      token: op.accessToken,
+      body: {
+        deviceId: 'DEVICE-MIX',
+        events: [
+          {
+            eventId: 'evt-mix-2',
+            deviceId: 'DEVICE-MIX',
+            operatorId: op.user.id,
+            jobId: 'JOB-003',
+            machineId: 'MCH-003',
+            eventType: 'PAUSE',
+            reasonCode: 'BREAK',
+            timestamp: new Date().toISOString(),
+            sequence: 2,
+          },
+        ],
+      },
+    });
+    expect(sync.body.results[0]!.status).toBe('SYNCED');
+  });
+
+  it('operator chỉ thấy cảnh báo của máy được giao', async () => {
+    const op = await t.login('operator');
+    const res = await t.call<Page<{ machineId: string }>>('GET', '/api/v1/andon/alerts?size=200', { token: op.accessToken });
+    expect(res.body.items.every((a) => op.user.assignedMachineIds!.includes(a.machineId))).toBe(true);
+  });
+
+  it('URL sai encoding → 400 thay vì 500', async () => {
+    const sup = await t.login('supervisor');
+    const res = await t.call<ApiError>('GET', '/api/v1/jobs/%E0', { token: sup.accessToken });
+    expect(res.status).toBe(400);
+  });
 });
+

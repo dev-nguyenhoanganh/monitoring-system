@@ -74,6 +74,7 @@ export function applyJobAction(store: Store, bus: EventBus, input: JobActionInpu
       break;
     case 'RESUME':
       job.pauseReasonCode = null;
+      if (machine) machine.currentJobId = job.id;
       break;
     case 'STOP':
       job.endTime = input.timestamp;

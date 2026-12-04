@@ -42,6 +42,8 @@ export class Hub {
   private readonly wss = new WebSocketServer({ noServer: true });
   private readonly clients = new Map<string, Client>();
   private readonly timers: NodeJS.Timeout[] = [];
+  /** Timer của message bị chaos giữ lại, cần dọn khi close(). */
+  private readonly delayed = new Set<NodeJS.Timeout>();
   private lastChaosDisconnect = Date.now();
 
   constructor(
@@ -75,6 +77,8 @@ export class Hub {
 
   close(): void {
     for (const t of this.timers) clearInterval(t);
+    for (const t of this.delayed) clearTimeout(t);
+    this.delayed.clear();
     for (const client of this.clients.values()) client.ws.close(WS_CLOSE_CODES.SERVER_SHUTDOWN, 'server shutdown');
     this.wss.close();
   }
@@ -166,10 +170,18 @@ export class Hub {
     const message = { type, id: newId(), ts: nowIso(), payload } as ServerMessage;
     for (const client of this.clients.values()) {
       if (!channels.some((c) => client.channels.has(c))) continue;
-      // Kênh 'jobs' không gắn factory → lọc thêm theo quyền xem máy.
-      if (type === 'JOB_STATUS_CHANGED' && !this.canSeeMachine(client, (payload as ServerMessageMap['JOB_STATUS_CHANGED']).machineId)) continue;
+      // Kênh factory/jobs rộng hơn quyền của operator → lọc thêm theo quyền xem máy.
+      const machineId = (payload as { machineId?: unknown }).machineId;
+      if (typeof machineId === 'string' && !this.canSeeMachine(client, machineId)) continue;
+      // Kết quả sync chỉ gửi cho đúng thiết bị đã sync (và quản lý).
+      if (type === 'SYNC_COMPLETED' && !this.canSeeSync(client, (payload as ServerMessageMap['SYNC_COMPLETED']).deviceId)) continue;
       this.deliver(client, message);
     }
+  }
+
+  private canSeeSync(client: Client, deviceId: string): boolean {
+    const { roles } = client.user;
+    return roles.includes('ADMIN') || roles.includes('SUPERVISOR') || client.user.deviceId === deviceId;
   }
 
   private canSeeMachine(client: Client, machineId: string): boolean {
@@ -187,9 +199,11 @@ export class Hub {
     const chaos = getChaos().ws;
 
     if (allowChaos && roll(chaos.outOfOrderRate)) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        this.delayed.delete(timer);
         if (!client.silenced && client.ws.readyState === WebSocket.OPEN) client.ws.send(data);
       }, chaos.outOfOrderDelayMs);
+      this.delayed.add(timer);
       return;
     }
     client.ws.send(data);

@@ -51,4 +51,20 @@ describe('WebSocket hub', () => {
     expect(err.type === 'ERROR' && err.payload.code).toBe('FORBIDDEN_CHANNEL');
     c.ws.close();
   });
+
+  it('operator subscribe factory chỉ nhận telemetry của máy được giao', async () => {
+    const { accessToken, user } = await t.login('operator');
+    const c = connect(accessToken);
+    await c.waitFor('WELCOME');
+    c.ws.send(JSON.stringify({ type: 'SUBSCRIBE', id: '3', ts: new Date().toISOString(), payload: { channels: ['factory:FAC-001'] } }));
+    await c.waitFor('SUBSCRIBED');
+    t.app.simulator.tick();
+    await c.waitFor('MACHINE_TELEMETRY_UPDATED');
+    const machineIds = new Set(
+      c.inbox.flatMap((m) => (m.type === 'MACHINE_TELEMETRY_UPDATED' ? [m.payload.machineId] : [])),
+    );
+    expect([...machineIds].every((id) => user.assignedMachineIds!.includes(id))).toBe(true);
+    c.ws.close();
+  });
 });
+

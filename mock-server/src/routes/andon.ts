@@ -6,20 +6,25 @@ import type { Deps } from './deps';
 export function registerAndonRoutes(router: Router, { store, bus }: Deps): void {
   const getAlert = (ctx: Ctx): AndonAlert => {
     const alert = store.alerts.get(ctx.params.id!);
-    if (!alert || !ctx.user.factoryIds.includes(alert.factoryId)) {
+    const machine = alert ? store.machines.get(alert.machineId) : undefined;
+    if (!alert || !machine || !store.canAccessMachine(ctx.user, machine)) {
       throw new HttpError(404, 'NOT_FOUND', `Không tìm thấy cảnh báo ${ctx.params.id}`);
     }
     return alert;
   };
 
   router.on('GET', '/andon/alerts', { auth: true }, ({ query, user }): Page<AndonAlert> => {
+    const canSee = (a: AndonAlert) => {
+      const machine = store.machines.get(a.machineId);
+      return machine !== undefined && store.canAccessMachine(user, machine);
+    };
     const status = query.get('status') as AndonAlertStatus | null;
     const severity = query.get('severity') as AndonSeverity | null;
     const machineId = query.get('machineId');
     const items = [...store.alerts.values()]
       .filter(
         (a) =>
-          user.factoryIds.includes(a.factoryId) &&
+          canSee(a) &&
           (!status || a.status === status) &&
           (!severity || a.severity === severity) &&
           (!machineId || a.machineId === machineId),
@@ -36,6 +41,7 @@ export function registerAndonRoutes(router: Router, { store, bus }: Deps): void 
     alert.status = 'ACKNOWLEDGED';
     alert.acknowledgedAt = nowIso();
     alert.acknowledgedBy = ctx.user.sub;
+    bus.publish('ANDON_ALERT_ACKNOWLEDGED', { ...alert }, [`factory:${alert.factoryId}`, `machine:${alert.machineId}`]);
     return alert;
   });
 
