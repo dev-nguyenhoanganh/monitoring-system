@@ -26,6 +26,12 @@ export function useAndonBadge() {
   const router = useRouter();
   const enabled = computed(() => hasAnyRole(auth.roles, ['ADMIN', 'SUPERVISOR']));
 
+  const shown: Array<{ close: () => void }> = [];
+  const notified = new Set<string>();
+  function closeAll() {
+    for (const h of shown.splice(0)) h.close();
+  }
+
   let release: (() => void) | null = null;
   watch(
     () => (enabled.value ? (auth.user?.factoryIds ?? []).join(',') : ''),
@@ -36,10 +42,13 @@ export function useAndonBadge() {
       const offs = key.split(',').map((f) =>
         realtime.subscribe(`factory:${f}` as WsChannel, (msg) => {
           switch (msg.type) {
-            case 'ANDON_ALERT_CREATED':
+            case 'ANDON_ALERT_CREATED': {
+              // Event gửi lại sau reconnect, hoặc alert đã vào store qua REST trước event: không báo lần nữa.
+              const isNew = !notified.has(msg.payload.id) && !andon.items.some((a) => a.id === msg.payload.id);
               andon.upsertAlert(msg.payload);
-              notifyNew(msg.payload);
+              if (isNew && msg.payload.status === 'OPEN') notifyNew(msg.payload);
               break;
+            }
             case 'ANDON_ALERT_ACKNOWLEDGED':
             case 'ANDON_ALERT_RESOLVED':
               andon.upsertAlert(msg.payload);
@@ -48,16 +57,23 @@ export function useAndonBadge() {
         }),
       );
       offs.push(realtime.onResync(() => void andon.refreshOpenCount()));
-      release = () => offs.forEach((off) => off());
+      release = () => {
+        offs.forEach((off) => off());
+        closeAll(); // logout/mất quyền: không để notification của phiên cũ treo lại
+        notified.clear();
+      };
     },
     { immediate: true },
   );
-  onScopeDispose(() => release?.());
+  onScopeDispose(() => {
+    release?.();
+    closeAll();
+  });
 
   usePolling(() => (enabled.value ? andon.refreshOpenCount() : undefined), SAFETY_POLL_MS, { immediate: true });
 
-  const shown: Array<{ close: () => void }> = [];
   function notifyNew(alert: AndonAlert) {
+    notified.add(alert.id);
     const meta = SEVERITY_META[alert.severity];
     while (shown.length >= MAX_NOTIFICATIONS) shown.shift()?.close();
     const handle = ElNotification({
@@ -66,7 +82,10 @@ export function useAndonBadge() {
       type: alert.severity === 'CRITICAL' ? 'error' : alert.severity === 'WARNING' ? 'warning' : 'info',
       duration: alert.severity === 'CRITICAL' ? 0 : 6000,
       position: 'bottom-right',
-      onClick: () => void router.push('/andon'),
+      onClick: () => {
+        handle.close();
+        void router.push('/andon');
+      },
       onClose: () => {
         const i = shown.indexOf(handle);
         if (i >= 0) shown.splice(i, 1);
