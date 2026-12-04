@@ -202,4 +202,15 @@ describe('http client – single-flight refresh', () => {
     await expect(http.post('/b', {})).rejects.toMatchObject({ code: 'INTERNAL_ERROR', status: 500 });
     expect(calls).toBe(1);
   });
+
+  it('ignoreAuthErrors: 401 khi logout không làm hết phiên', async () => {
+    const http = createHttpClient({
+      baseURL: '/api/v1',
+      auth: bridge,
+      adapter: fakeAdapter(() => ({ status: 401, data: { code: 'UNAUTHENTICATED', message: 'x' } })),
+    });
+    await expect(http.post('/auth/logout', {}, { ignoreAuthErrors: true })).rejects.toBeInstanceOf(AppError);
+    expect(bridge.onSessionExpired).not.toHaveBeenCalled();
+  });
 });
+

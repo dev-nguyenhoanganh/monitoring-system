@@ -3,6 +3,6 @@ import { http } from '../http';
 
 export const authApi = {
   login: (body: LoginRequest) => http.post<LoginResponse>('/auth/login', body, { skipAuth: true }).then((r) => r.data),
-  logout: (body: LogoutRequest) => http.post<void>('/auth/logout', body).then(() => undefined),
+  logout: (body: LogoutRequest) => http.post<void>('/auth/logout', body, { ignoreAuthErrors: true }).then(() => undefined),
   me: () => http.get<UserProfile>('/auth/me').then((r) => r.data),
 };

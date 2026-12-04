@@ -40,6 +40,9 @@ describe('router access', () => {
   it('safeRedirect chặn open redirect', () => {
     expect(safeRedirect('/machines/MCH-001', '/x')).toBe('/machines/MCH-001');
     expect(safeRedirect('//evil.com', '/x')).toBe('/x');
+    expect(safeRedirect('/\\evil.com', '/x')).toBe('/x');
+    expect(safeRedirect('/a\\b', '/x')).toBe('/x');
+    expect(safeRedirect('/\tevil.com', '/x')).toBe('/x');
     expect(safeRedirect('https://evil.com', '/x')).toBe('/x');
     expect(safeRedirect('/login?redirect=/a', '/x')).toBe('/x');
     expect(safeRedirect(undefined, '/x')).toBe('/x');

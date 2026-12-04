@@ -30,9 +30,17 @@ export interface GuardSession {
 
 export type GuardResult = true | { path: string; query?: Record<string, string> } | { name: 'forbidden' };
 
-/** Chỉ chấp nhận redirect nội bộ (bắt đầu bằng "/" nhưng không phải "//") để tránh open redirect. */
+/**
+ * Chỉ chấp nhận redirect nội bộ để tránh open redirect: bắt đầu bằng một dấu "/" duy nhất,
+ * không có backslash (browser chuẩn hoá backslash thành "/") hay ký tự điều khiển.
+ */
 export function safeRedirect(value: unknown, fallback: string): string {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/login')
+  const unsafeChar = (v: string) => [...v].some((c) => c === '\\' || c.charCodeAt(0) < 0x20);
+  return typeof value === 'string' &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !unsafeChar(value) &&
+    !value.startsWith('/login')
     ? value
     : fallback;
 }

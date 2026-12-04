@@ -6,6 +6,8 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     /** Không gắn Bearer token và không xử lý 401 (dùng cho /auth/login). */
     skipAuth?: boolean;
+    /** Vẫn gắn token, nhưng 401 không làm hết phiên (dùng cho /auth/logout). */
+    ignoreAuthErrors?: boolean;
     /** Đánh dấu nội bộ: request đã được retry sau khi refresh token. */
     _authRetried?: boolean;
     /** Đánh dấu nội bộ: GET đã được retry sau lỗi mạng / 5xx. */
@@ -93,7 +95,8 @@ export function createHttpClient({ baseURL, auth, adapter, retryDelayMs = 300 }:
     const status = error.response?.status ?? 0;
     const code = (error.response?.data as Partial<ApiError> | undefined)?.code;
 
-    if (status === 401 && !config.skipAuth) {
+    if (status === 401 && (config.skipAuth || config.ignoreAuthErrors)) throw toAppError(error);
+    if (status === 401) {
       if (code === 'TOKEN_EXPIRED' && !config._authRetried) {
         config._authRetried = true;
         // Nếu request khác đã refresh xong trong lúc request này đang bay thì chỉ cần gửi lại với token mới.
