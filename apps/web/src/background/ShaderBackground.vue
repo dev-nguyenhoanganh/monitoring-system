@@ -135,13 +135,15 @@ onBeforeUnmount(() => {
   />
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .shader-bg {
   position: fixed;
   inset: 0;
   z-index: -1;
-  width: 100vw;
-  height: 100vh;
+  // Kích thước do inset quyết định (khớp window.innerWidth/Height dùng cho buffer),
+  // không dùng 100vw/100vh vốn lệch khi có scrollbar hoặc thanh địa chỉ mobile co giãn.
+  width: 100%;
+  height: 100%;
   display: block;
   pointer-events: none;
 }

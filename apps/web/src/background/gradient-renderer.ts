@@ -143,17 +143,27 @@ export function createGradientRenderer(canvas: HTMLCanvasElement, palette: Backg
   });
   if (!gl) return null;
 
+  // Lỗi giữa chừng: dọn những gì đã tạo và trả context ngay (giới hạn số WebGL context mỗi trang).
+  const fail = (...objects: Array<WebGLShader | WebGLProgram | null>) => {
+    for (const o of objects) {
+      if (o instanceof WebGLProgram) gl.deleteProgram(o);
+      else if (o) gl.deleteShader(o);
+    }
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return null;
+  };
+
   const vs = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
   const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-  if (!vs || !fs) return null;
+  if (!vs || !fs) return fail(vs, fs);
   const program = gl.createProgram();
-  if (!program) return null;
+  if (!program) return fail(vs, fs);
   gl.attachShader(program, vs);
   gl.attachShader(program, fs);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     console.warn('[background] program link error:', gl.getProgramInfoLog(program));
-    return null;
+    return fail(program, vs, fs);
   }
   gl.useProgram(program);
 
