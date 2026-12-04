@@ -4,7 +4,7 @@
   "description": "FactoryPulse – industrial production monitoring system (learning project)",
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=20.11"
+    "node": ">=22.13"
   },
   "scripts": {
     "mock": "pnpm --filter @factory-pulse/mock-server dev",
