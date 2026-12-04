@@ -112,6 +112,28 @@ describe('andon store', () => {
     expect(andonApi.acknowledge).toHaveBeenCalledTimes(1);
     expect(store.items[0]!.status).toBe('RESOLVED');
   });
+
+  it('poll reload về muộn không ghi đè alert vừa acknowledge', async () => {
+    const store = useAndonStore();
+    andonApi.list.mockResolvedValueOnce({ items: [alert('A1')], page: 1, size: 20, total: 1 });
+    await store.reload();
+    store.openCount = 1;
+    let respond!: () => void;
+    andonApi.list.mockReturnValueOnce(
+      new Promise((r) => {
+        respond = () => r({ items: [alert('A1')], page: 1, size: 20, total: 1 }); // snapshot cũ: vẫn OPEN
+      }),
+    );
+    const poll = store.reload({ silent: true });
+    andonApi.acknowledge.mockResolvedValue(alert('A1', { status: 'ACKNOWLEDGED' }));
+    await store.acknowledge('A1');
+    respond();
+    await poll;
+    expect(store.items[0]!.status).toBe('ACKNOWLEDGED');
+    expect(store.openCount).toBe(0);
+    store.upsertAlert(alert('A1', { status: 'RESOLVED' })); // knownStatus không bị snapshot cũ làm sai
+    expect(store.openCount).toBe(0);
+  });
 });
 
 describe('jobs store', () => {
@@ -153,5 +175,23 @@ describe('jobs store', () => {
     await store.setFilters({ status: 'RUNNING', machineId: '', mine: false, page: 1, size: 20 });
     store.upsertJob(job('J1', { status: 'PAUSED' }));
     expect(store.items).toEqual([]);
+  });
+  it('poll reload về muộn không ghi đè Job vừa START', async () => {
+    const store = useJobsStore();
+    jobsApi.list.mockResolvedValueOnce({ items: [job('J1')], page: 1, size: 20, total: 1 });
+    await store.reload();
+    let respond!: () => void;
+    jobsApi.list.mockReturnValueOnce(
+      new Promise((r) => {
+        respond = () => r({ items: [job('J1')], page: 1, size: 20, total: 1 });
+      }),
+    );
+    const poll = store.reload({ silent: true });
+    jobsApi.action.mockResolvedValue(job('J1', { status: 'RUNNING' }));
+    await store.runAction('J1', 'START');
+    respond();
+    await poll;
+    expect(store.items[0]!.status).toBe('RUNNING');
+    expect(store.loading).toBe(false);
   });
 });

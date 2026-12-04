@@ -28,6 +28,11 @@ export const useAndonStore = defineStore('andon', () => {
   // Trạng thái cuối cùng client đã thấy của từng alert, để tính chênh lệch openCount khi upsert.
   const knownStatus = new Map<string, AndonAlertStatus>();
   let requestSeq = 0;
+  /**
+   * Alert đã upsert (từ action/WS) trong lúc một reload đang chạy. Response của reload đó có thể là
+   * snapshot cũ hơn → áp lại các bản này lên kết quả để không ghi đè trạng thái mới bằng dữ liệu cũ.
+   */
+  const freshDuringReload = new Map<string, AndonAlert>();
 
   function remember(list: readonly AndonAlert[]) {
     for (const a of list) knownStatus.set(a.id, a.status);
@@ -35,14 +40,25 @@ export const useAndonStore = defineStore('andon', () => {
 
   async function reload(opts: { silent?: boolean } = {}): Promise<void> {
     const seq = ++requestSeq;
+    freshDuringReload.clear();
     if (!opts.silent) loading.value = true;
     try {
       const page = await andonApi.list(andonFiltersToApi(filters.value));
       if (seq !== requestSeq) return; // response cũ về muộn → bỏ
-      items.value = page.items;
-      total.value = page.total;
-      error.value = null;
       remember(page.items);
+      let merged: { items: AndonAlert[]; total: number } = { items: page.items, total: page.total };
+      for (const alert of freshDuringReload.values()) {
+        knownStatus.set(alert.id, alert.status);
+        merged = upsertIntoPage(merged, alert, {
+          matches: alertMatches(alert, filters.value),
+          prependIfNew: false,
+          size: filters.value.size,
+        });
+      }
+      freshDuringReload.clear();
+      items.value = merged.items;
+      total.value = merged.total;
+      error.value = null;
     } catch (err) {
       if (seq !== requestSeq) return;
       // Poll nền lỗi thì giữ dữ liệu cũ, chỉ báo lỗi khi người dùng chủ động tải.
@@ -71,6 +87,8 @@ export const useAndonStore = defineStore('andon', () => {
   }
 
   function upsertAlert(alert: AndonAlert): void {
+    // Map được xoá khi reload bắt đầu và khi nó xong, nên chỉ giữ các bản upsert trong lúc reload đang chạy.
+    freshDuringReload.set(alert.id, alert);
     const delta = openCountDelta(knownStatus.get(alert.id), alert.status);
     knownStatus.set(alert.id, alert.status);
     if (delta === null) void refreshOpenCount();
