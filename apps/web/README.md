@@ -1,6 +1,6 @@
 # Web Dashboard (`@factory-pulse/web`)
 
-Vue 3 + TypeScript + Vite. Phase 1 trong `docs/learning/ROADMAP.md`: login, phân quyền theo role, layout, Machine List, Machine Detail. Chạy hoàn toàn trên `mock-server`.
+Vue 3 + TypeScript + Vite. Phase 1 trong `docs/learning/ROADMAP.md`: login, phân quyền theo role, layout, Machine List, Machine Detail. Phase 2 (#6): WebSocket realtime + Dashboard ECharts. Chạy hoàn toàn trên `mock-server`.
 
 ## Chạy
 
@@ -20,7 +20,7 @@ Mở http://localhost:5173 và đăng nhập bằng một tài khoản demo (nú
 | `supervisor` | SUPERVISOR | `/dashboard` | Dashboard, Máy móc, Andon, Jobs |
 | `operator` | OPERATOR | `/machines` | Máy móc, Jobs (chỉ 10 máy được phân công) |
 
-Dashboard (#6), Andon và Jobs (#7) hiện là trang placeholder.
+Andon và Jobs (#7) hiện là trang placeholder.
 
 ## Script
 
@@ -40,6 +40,7 @@ Xem `.env.example`. Muốn đổi thì tạo `.env.local` (không commit).
 |---|---|---|
 | `VITE_API_BASE` | `/api/v1` | Base URL REST mà browser gọi |
 | `VITE_MOCK_TARGET` | `http://localhost:4000` | Đích proxy của Vite dev server cho `/api` và `/ws` |
+| `VITE_WS_URL` | (trống) | URL WebSocket đầy đủ, ví dụ `wss://api.example.com/ws`. Trống = `ws(s)://<host trang>/ws` qua proxy |
 
 ## Cấu trúc
 
@@ -50,18 +51,21 @@ src/
   router/                 index.ts (routes + guard), access.ts (logic phân quyền thuần, có test)
   stores/auth.ts          Pinia setup store: token, user, login/logout, persist localStorage
   services/
-    http-client.ts        Axios factory: Bearer, single-flight refresh, retry GET, chuẩn hoá lỗi
+    http-client.ts        Axios factory: Bearer, single-flight refresh (+ `refreshAccessToken()`), retry GET, chuẩn hoá lỗi
     http.ts               instance dùng trong app
     errors.ts             AppError (shape ApiError + HTTP status)
     device.ts             deviceId `WEB-<uuid>` gửi khi login
-    api/                  auth, machines, jobs
+    api/                  auth, machines, jobs, dashboard
+  realtime/               WebSocket client dùng chung (TS thuần) + composable Vue — xem mục "Realtime"
+  charts/                 ECharts import theo module, useECharts, BaseChart.vue
+  stores/machines.ts      Map<machineId, MachineState> realtime cho dashboard
   features/
     auth/                 LoginView
-    machines/             MachineListView, MachineDetailView, StatusTimeline, list-query.ts, timeline.ts
-    dashboard/            placeholder cho #6
+    machines/             MachineListView, MachineDetailView (realtime), StatusTimeline, list-query.ts, timeline.ts
+    dashboard/            DashboardView, KPI, lưới trạng thái máy, 4 chart, metrics.ts
     errors/               403, 404
-  components/             MachineStatusTag, ComingSoon
-  composables/            useDebounceFn
+  components/             MachineStatusTag, ComingSoon, ConnectionIndicator (header)
+  composables/            useDebounceFn, useThrottledComputed
   styles/                 tokens + global SCSS
   utils/                  storage (localStorage an toàn), format
 ```
@@ -92,3 +96,81 @@ pnpm web                             # terminal 2
 - Chỉ **Operator** thấy nút Start / Pause / Resume / Stop; nút bật theo state machine FR-06 (`features/jobs/job-actions.ts`, mirror `mock-server/src/domain/job-state.ts`). Pause bắt buộc chọn lý do (`GET /downtime-reasons`), Stop phải xác nhận.
 - Mỗi thao tác gửi `eventId` UUID mới + `timestamp`; nút bị khoá khi request đang bay (chống double-submit). Lỗi `409` → hiện message server và tải lại Job/alert.
 - Dữ liệu nằm trong Pinia store `stores/andon.ts`, `stores/jobs.ts`. Tạm thời tự làm mới bằng REST mỗi 10 giây khi tab đang hiển thị (`composables/usePolling.ts`). Khi nối WebSocket: `ANDON_ALERT_*` → `useAndonStore().upsertAlert(alert)`, `JOB_STATUS_CHANGED` → `useJobsStore().upsertJob(job)`; sau reconnect gọi `reload({ silent: true })`.
+
+## Realtime (FR-05, ADR-0002)
+
+Một WebSocket duy nhất cho cả app (`src/realtime/`), mở sau khi đăng nhập và đóng khi đăng xuất/hết phiên (`installRealtime` trong `main.ts`).
+
+| Cơ chế | Cách làm |
+|---|---|
+| Kết nối | `ws(s)://<host>/ws?token=<accessToken>`; token đọc lúc mở socket nên lần reconnect sau refresh dùng token mới |
+| Token hết hạn | Server đóng `4402`/`4401` → `http.refreshAccessToken()` (single-flight chung với interceptor 401) → reconnect |
+| Reconnect | Exponential backoff + full jitter: chờ ngẫu nhiên trong `[0, min(30s, 1s·2^n)]`; về 0 sau 10s kết nối ổn định |
+| "Chết im" | Không nhận message nào trong 2 × `heartbeatIntervalMs` (từ `WELCOME`, mặc định 15s) → bỏ socket, reconnect |
+| Subscription | Đếm tham chiếu theo kênh: `SUBSCRIBE` khi có người đầu tiên, `UNSUBSCRIBE` khi người cuối huỷ; gửi lại toàn bộ sau reconnect |
+| Dedupe | Bỏ message trùng `id` (LRU 2000 id); bỏ telemetry/status có `sequence` cũ hơn bản đã nhận của cùng máy |
+| Resync | Sau mỗi lần `WELCOME`, phát sự kiện `resync` → store/trang gọi lại REST snapshot; delta đến trong lúc chờ snapshot được giữ lại rồi phát lại |
+
+Trạng thái hiển thị ở header (chấm xanh/vàng/đỏ, "thử lại sau Xs"; bấm khi đang mất kết nối để thử ngay).
+
+### API cho feature khác (ví dụ Andon/Jobs ở #7)
+
+```ts
+import { useRealtime, useRealtimeEvent, useResync, useRealtimeState, realtime } from '@/realtime';
+
+// 1) Subscribe một kênh trong vòng đời component (tự UNSUBSCRIBE khi unmount).
+//    Kênh có thể là getter/ref: đổi giá trị thì huỷ kênh cũ, subscribe kênh mới; null = không subscribe.
+useRealtime('jobs', (msg) => {
+  if (msg.type === 'JOB_STATUS_CHANGED') upsertJob(msg.payload); // payload: Job (đã thu hẹp kiểu)
+});
+useRealtime(() => `factory:${auth.user!.factoryIds[0]}` as const, (msg) => {
+  switch (msg.type) {
+    case 'ANDON_ALERT_CREATED':
+    case 'ANDON_ALERT_ACKNOWLEDGED':
+    case 'ANDON_ALERT_RESOLVED':
+      upsertAlert(msg.payload); // AndonAlert
+  }
+});
+
+// 2) Nghe theo loại event (không tự subscribe kênh; cần nơi khác subscribe kênh tương ứng).
+useRealtimeEvent('ANDON_ALERT_CREATED', (msg) => notify(msg.payload.message));
+
+// 3) Refetch snapshot REST sau mỗi lần (re)connect — WS chỉ mang delta, không đảm bảo giao đủ.
+useResync(() => void reload());
+
+// 4) Trạng thái kết nối reactive: status ('connecting' | 'open' | 'reconnecting' | 'closed'),
+//    attempt, lastMessageAt, nextRetryAt, lastCloseCode.
+const rt = useRealtimeState();
+
+// Ngoài component: realtime.subscribe(channel, handler) / realtime.on(type, handler) / realtime.onResync(fn) đều trả hàm huỷ.
+```
+
+Kênh nhận gì (envelope không có tên kênh, client suy ra theo payload — `realtime/channels.ts`):
+
+| Kênh | Event |
+|---|---|
+| `factory:<id>` | `MACHINE_*`, `ANDON_ALERT_*` có `factoryId` khớp |
+| `machine:<id>` | `MACHINE_*`, `ANDON_ALERT_*`, `JOB_STATUS_CHANGED` có `machineId` khớp |
+| `jobs` | `JOB_STATUS_CHANGED`, `SYNC_COMPLETED` |
+
+## Dashboard (FR-03)
+
+`/dashboard` (ADMIN, SUPERVISOR):
+
+- **KPI**: tổng máy, đang chạy, chờ, dừng, sản lượng tính trực tiếp từ store máy realtime (gom render mỗi 500ms); Andon đang mở + OEE từ `/dashboard/summary` (làm mới mỗi 30s, khi reconnect và ~1,5s sau khi có Andon mới/đã xử lý).
+- **Lưới 50 máy**: màu theo trạng thái, tooltip nhiệt độ/tốc độ/sequence, viền đỏ khi ≥ 85°C, bấm để mở chi tiết máy. Mỗi máy là một object `shallowReactive` riêng nên một bản tin chỉ re-render ô của máy đó.
+- **Chart (ECharts)**: phân bố trạng thái (donut, live), OEE trend theo line, production trend (đạt/lỗi), downtime Pareto (cột phút + đường % tích luỹ ở vùng vẽ riêng, vạch 80%). Bộ lọc line và khoảng thời gian 4h/8h/24h nằm trên URL (`?line=LINE-02&range=4h`). Số liệu OEE/production/downtime là **mô phỏng** (`simulated: true`).
+- **ECharts**: import theo module (`charts/echarts.ts`), mỗi chart một instance `markRaw`, `setOption` merge có throttle (rAF hoặc 500ms), `ResizeObserver` → `resize()`, `dispose()` khi unmount. Chunk dashboard ~590 kB (gzip ~200 kB) chỉ tải khi vào dashboard.
+
+Machine Detail subscribe `machine:<id>`: KPI cập nhật mỗi giây, bảng telemetry chèn dòng mới lên đầu (tối đa 200), timeline thêm đoạn khi đổi trạng thái.
+
+### Thử các tình huống mạng
+
+```powershell
+curl -X POST http://localhost:4000/__ws/drop-all      # header: mất kết nối → trực tuyến, số liệu chạy tiếp
+curl -X POST http://localhost:4000/__chaos/on         # trùng/sai thứ tự message, ngắt định kỳ
+curl -X PATCH http://localhost:4000/__chaos -H "Content-Type: application/json" -d '{\"enabled\":true,\"ws\":{\"disconnectMode\":\"silent\",\"disconnectEverySec\":5}}'
+                                                       # "chết im": ~30s sau client tự phát hiện và reconnect
+curl http://localhost:4000/health                      # wsClients: số kết nối (một tab = 1)
+```
+

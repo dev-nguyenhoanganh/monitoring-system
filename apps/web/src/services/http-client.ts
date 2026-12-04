@@ -38,7 +38,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const bearerOf = (config: InternalAxiosRequestConfig) =>
   String(config.headers.get('Authorization') ?? '').replace(/^Bearer /, '') || null;
 
-export function createHttpClient({ baseURL, auth, adapter, retryDelayMs = 300 }: HttpClientOptions): AxiosInstance {
+export type HttpClient = AxiosInstance & {
+  /** Refresh access token chủ động (dùng chung promise single-flight với interceptor), ví dụ khi WebSocket bị đóng 4402. */
+  refreshAccessToken(): Promise<string>;
+};
+
+export function createHttpClient({ baseURL, auth, adapter, retryDelayMs = 300 }: HttpClientOptions): HttpClient {
   const base = { baseURL, timeout: 15_000, ...(adapter ? { adapter } : {}) };
   const instance = axios.create(base);
   // Instance riêng cho refresh, không có interceptor → không thể tự gọi đệ quy.
@@ -119,5 +124,5 @@ export function createHttpClient({ baseURL, auth, adapter, retryDelayMs = 300 }:
     throw toAppError(error);
   });
 
-  return instance;
+  return Object.assign(instance, { refreshAccessToken });
 }

@@ -3,6 +3,7 @@ import { ArrowDown, Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAndonBadge } from '@/features/andon/useAndonBadge';
+import ConnectionIndicator from '@/components/ConnectionIndicator.vue';
 import { appRoutes } from '@/router';
 import { ROLE_LABELS } from '@/router/access';
 import { useAuthStore } from '@/stores/auth';
@@ -88,6 +89,8 @@ async function logout() {
         </router-link>
       </div>
 
+      <!-- margin-left: auto đẩy indicator sát về phía menu user -->
+      <ConnectionIndicator class="conn-slot" />
       <el-dropdown
         trigger="click"
         @command="(c: string) => c === 'logout' && logout()"
@@ -218,6 +221,11 @@ async function logout() {
   font-weight: 700;
   font-size: 17px;
   letter-spacing: -0.01em;
+}
+
+.conn-slot {
+  margin-left: auto;
+  margin-right: 12px;
 }
 
 .user {
