@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ArrowDown, Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAndonBadge } from '@/features/andon/useAndonBadge';
 import ConnectionIndicator from '@/components/ConnectionIndicator.vue';
+import { useIsPhone } from '@/composables/useMediaQuery';
 import { appRoutes } from '@/router';
 import { ROLE_LABELS } from '@/router/access';
 import { useAuthStore } from '@/stores/auth';
@@ -30,6 +31,16 @@ const onNarrowChange = (e: MediaQueryListEvent) => {
   collapsed.value = e.matches || readJson<boolean>(COLLAPSE_KEY) === true;
 };
 onMounted(() => narrowQuery.addEventListener('change', onNarrowChange));
+
+// Điện thoại: sidebar không chiếm chỗ; mở ra thì phủ lên nội dung và tự đóng khi chuyển trang.
+const isPhone = useIsPhone();
+const overlayOpen = computed(() => isPhone.value && !collapsed.value);
+watch(
+  () => route.fullPath,
+  () => {
+    if (isPhone.value) collapsed.value = true;
+  },
+);
 onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange));
 
 const roleTagType = computed(() => (auth.primaryRole === 'OPERATOR' ? 'success' : auth.primaryRole === 'ADMIN' ? 'danger' : 'warning'));
@@ -114,7 +125,9 @@ async function logout() {
           >
             {{ ROLE_LABELS[auth.primaryRole] }}
           </el-tag>
-          <el-icon><ArrowDown /></el-icon>
+          <el-icon class="caret">
+            <ArrowDown />
+          </el-icon>
         </button>
         <template #dropdown>
           <el-dropdown-menu>
@@ -131,13 +144,20 @@ async function logout() {
     </el-header>
 
     <el-container class="body">
+      <div
+        v-if="overlayOpen"
+        class="backdrop"
+        data-testid="menu-backdrop"
+        @click="collapsed = true"
+      />
       <el-aside
-        :width="collapsed ? '64px' : '216px'"
+        :width="isPhone ? (collapsed ? '0px' : '216px') : collapsed ? '64px' : '216px'"
         class="aside"
+        :class="{ 'aside-overlay': isPhone, 'aside-hidden': isPhone && collapsed }"
       >
         <el-menu
           :default-active="activeMenu"
-          :collapse="collapsed"
+          :collapse="collapsed && !isPhone"
           :collapse-transition="false"
           router
           class="menu"
@@ -149,7 +169,7 @@ async function logout() {
           >
             <el-icon><component :is="item.icon" /></el-icon>
             <span
-              v-if="collapsed && menuBadges[item.path]"
+              v-if="collapsed && !isPhone && menuBadges[item.path]"
               class="menu-dot"
               :aria-label="`${menuBadges[item.path]} mục cần xử lý`"
             />
@@ -280,8 +300,49 @@ async function logout() {
   }
 }
 
+@media (max-width: 640px) {
+  .app-header {
+    padding: 0 8px 0 4px;
+  }
+
+  .conn-slot {
+    margin-right: 4px;
+  }
+
+  .user {
+    gap: 6px;
+    padding: 4px;
+  }
+
+  .caret {
+    display: none;
+  }
+}
+
 .body {
+  position: relative;
   min-height: 0;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  background: rgba(15, 23, 34, 0.4);
+}
+
+.aside-overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  box-shadow: 4px 0 16px rgba(15, 23, 34, 0.12);
+
+  &.aside-hidden {
+    border-right: 0;
+    box-shadow: none;
+  }
 }
 
 .aside {
