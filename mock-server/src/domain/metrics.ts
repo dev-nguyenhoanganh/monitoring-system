@@ -116,10 +116,13 @@ export function parseInterval(value: string | null, fallbackMs: number): number 
   return Math.max(60_000, Number(m[1]) * unit);
 }
 
-/** Cắt các đoạn timeline theo [fromMs, toMs]; đoạn đang mở (`to: null`) giữ nguyên `null`. */
 /** Độ lệch cho phép giữa `to` client gửi lên và đồng hồ server khi xét đoạn đang mở. */
 const OPEN_TOLERANCE_MS = 60_000;
 
+/**
+ * Cắt các đoạn timeline theo [fromMs, toMs]. Đoạn đang mở (`to: null`) giữ `null` khi khoảng chọn kéo tới hiện tại,
+ * ngược lại bị đóng tại `toMs`.
+ */
 export function clipTimeline(
   segments: readonly MachineTimelineSegment[],
   fromMs: number,
