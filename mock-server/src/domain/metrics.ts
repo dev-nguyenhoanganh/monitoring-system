@@ -1,4 +1,13 @@
-import type { DowntimeEntry, Machine, MachineStatus, OeeBreakdown, ProductionPoint } from '@factory-pulse/contracts';
+import type {
+  DowntimeEntry,
+  Machine,
+  MachineStatus,
+  MachineTimelineRow,
+  MachineTimelineSegment,
+  OeeBreakdown,
+  ProductionPoint,
+  ProductionWaterfall,
+} from '@factory-pulse/contracts';
 import { clamp, hashString, round } from '../util';
 import type { Store } from './store';
 
@@ -105,4 +114,58 @@ export function parseInterval(value: string | null, fallbackMs: number): number 
   if (!m) return fallbackMs;
   const unit = { m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2] as 'm' | 'h' | 'd'];
   return Math.max(60_000, Number(m[1]) * unit);
+}
+
+/** Cắt các đoạn timeline theo [fromMs, toMs]; đoạn đang mở (`to: null`) giữ nguyên `null`. */
+export function clipTimeline(segments: readonly MachineTimelineSegment[], fromMs: number, toMs: number): MachineTimelineSegment[] {
+  const out: MachineTimelineSegment[] = [];
+  for (const seg of segments) {
+    const start = Date.parse(seg.from);
+    const end = seg.to ? Date.parse(seg.to) : Number.POSITIVE_INFINITY;
+    if (end <= fromMs || start >= toMs) continue;
+    out.push({
+      status: seg.status,
+      from: new Date(Math.max(start, fromMs)).toISOString(),
+      to: seg.to === null ? null : new Date(Math.min(end, toMs)).toISOString(),
+    });
+  }
+  return out;
+}
+
+export function timelineRows(store: Store, machines: readonly Machine[], fromMs: number, toMs: number): MachineTimelineRow[] {
+  return machines.map((m) => ({
+    machineId: m.id,
+    code: m.code,
+    lineId: m.lineId,
+    segments: clipTimeline(store.timelines.get(m.id) ?? [], fromMs, toMs),
+  }));
+}
+
+/**
+ * Waterfall OEE: planned = thời gian kế hoạch (trừ bảo trì) × IDEAL_SPEED; mỗi bước trừ phần tổn thất của
+ * Availability, Performance, Quality theo đúng thứ tự nhân của OEE, nên goodOutput = planned × OEE.
+ */
+export function productionWaterfall(store: Store, machines: readonly Machine[], fromMs: number, toMs: number): ProductionWaterfall {
+  let plannedMs = 0;
+  for (const m of machines) {
+    for (const seg of store.timelines.get(m.id) ?? []) {
+      if (seg.status === 'MAINTENANCE') continue;
+      const start = Math.max(Date.parse(seg.from), fromMs);
+      const end = Math.min(seg.to ? Date.parse(seg.to) : toMs, toMs);
+      if (end > start) plannedMs += end - start;
+    }
+  }
+  const planned = (plannedMs / 3_600_000) * IDEAL_SPEED;
+  const { availability: a, performance: p, quality: q } = oeeForMachines(store, [...machines], fromMs, toMs);
+  const afterA = planned * a;
+  const afterP = afterA * p;
+  const good = afterP * q;
+  return {
+    plannedOutput: Math.round(planned),
+    availabilityLoss: Math.round(planned - afterA),
+    performanceLoss: Math.round(afterA - afterP),
+    qualityLoss: Math.round(afterP - good),
+    goodOutput: Math.round(planned) - Math.round(planned - afterA) - Math.round(afterA - afterP) - Math.round(afterP - good),
+    simulated: true,
+  };
 }

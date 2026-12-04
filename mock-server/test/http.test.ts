@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ApiError, Job, Machine, Page, TokenPair } from '@factory-pulse/contracts';
+import type { ApiError, Job, Machine, MachineTimelineRow, Page, ProductionWaterfall, TokenPair } from '@factory-pulse/contracts';
 import { startTestServer, type TestServer } from './helpers';
 
 let t: TestServer;
@@ -40,6 +40,35 @@ describe('REST API', () => {
     const op = await t.login('operator');
     const res = await t.call<ApiError>('GET', '/api/v1/dashboard/summary', { token: op.accessToken });
     expect(res.status).toBe(403);
+  });
+
+  it('dashboard timeline: mỗi máy một hàng, đoạn đã cắt theo khoảng thời gian, lọc được theo line', async () => {
+    const sup = await t.login('supervisor');
+    const from = new Date(Date.now() - 3_600_000).toISOString();
+    const all = await t.call<MachineTimelineRow[]>('GET', `/api/v1/dashboard/timeline?from=${from}`, { token: sup.accessToken });
+    expect(all.status).toBe(200);
+    expect(all.body).toHaveLength(50);
+    for (const row of all.body) {
+      expect(row.segments.length).toBeGreaterThan(0);
+      expect(Date.parse(row.segments[0]!.from)).toBeGreaterThanOrEqual(Date.parse(from));
+      expect(row.segments.at(-1)!.to).toBeNull(); // đoạn hiện tại
+    }
+    const line = await t.call<MachineTimelineRow[]>('GET', '/api/v1/dashboard/timeline?lineId=LINE-01', { token: sup.accessToken });
+    expect(line.body.length).toBeGreaterThan(0);
+    expect(line.body.every((r) => r.lineId === 'LINE-01')).toBe(true);
+    const op = await t.login('operator');
+    expect((await t.call('GET', '/api/v1/dashboard/timeline', { token: op.accessToken })).status).toBe(403);
+  });
+
+  it('dashboard waterfall: kế hoạch trừ các tổn thất bằng đúng sản phẩm đạt', async () => {
+    const sup = await t.login('supervisor');
+    const res = await t.call<ProductionWaterfall>('GET', '/api/v1/dashboard/waterfall', { token: sup.accessToken });
+    expect(res.status).toBe(200);
+    const w = res.body;
+    expect(w.simulated).toBe(true);
+    expect(w.plannedOutput).toBeGreaterThanOrEqual(0);
+    expect(w.plannedOutput - w.availabilityLoss - w.performanceLoss - w.qualityLoss).toBe(w.goodOutput);
+    expect(Math.min(w.availabilityLoss, w.performanceLoss, w.qualityLoss, w.goodOutput)).toBeGreaterThanOrEqual(0);
   });
 
   it('start Job idempotent theo eventId, pause thiếu lý do bị từ chối', async () => {
