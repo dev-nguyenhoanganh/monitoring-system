@@ -1,8 +1,7 @@
-import type { Job, JobAction, JobActionRequest, JobListQuery, JobStatus } from '@factory-pulse/contracts';
+import { JOB_ACTIONS, JOB_STATUSES, nextJobStatus, type Job, type JobAction, type JobActionRequest, type JobListQuery, type JobStatus } from '@factory-pulse/contracts';
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 
-export const JOB_STATUSES: readonly JobStatus[] = ['PENDING', 'RUNNING', 'PAUSED', 'COMPLETED'];
-export const JOB_ACTIONS: readonly JobAction[] = ['START', 'PAUSE', 'RESUME', 'STOP'];
+export { JOB_ACTIONS, JOB_STATUSES };
 
 export const JOB_STATUS_META: Record<JobStatus, { label: string; color: string }> = {
   PENDING: { label: 'Chờ chạy', color: '#7b8794' },
@@ -18,21 +17,9 @@ export const JOB_ACTION_LABELS: Record<JobAction, string> = {
   STOP: 'Kết thúc',
 };
 
-/**
- * State machine Job (FR-06), mirror `mock-server/src/domain/job-state.ts`:
- *   PENDING --START--> RUNNING --PAUSE--> PAUSED --RESUME--> RUNNING --STOP--> COMPLETED
- *   PAUSED --STOP--> COMPLETED
- * Server vẫn là nơi kiểm tra cuối cùng (ví dụ "máy đã có Job RUNNING khác" chỉ server biết).
- */
-const ALLOWED_FROM: Record<JobAction, readonly JobStatus[]> = {
-  START: ['PENDING'],
-  PAUSE: ['RUNNING'],
-  RESUME: ['PAUSED'],
-  STOP: ['RUNNING', 'PAUSED'],
-};
-
+/** State machine dùng chung với server (`JOB_TRANSITIONS` trong contracts); server vẫn là nơi kiểm tra cuối cùng. */
 export function canApplyJobAction(status: JobStatus, action: JobAction): boolean {
-  return ALLOWED_FROM[action].includes(status);
+  return nextJobStatus(status, action) !== null;
 }
 
 export function allowedJobActions(status: JobStatus): JobAction[] {

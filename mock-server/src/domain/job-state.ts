@@ -1,21 +1,10 @@
-import type { JobAction, JobStatus } from '@factory-pulse/contracts';
+import { nextJobStatus, type JobAction, type JobStatus } from '@factory-pulse/contracts';
 
 export type TransitionResult = { ok: true; next: JobStatus } | { ok: false; reason: string };
 
-/**
- * State machine của Job (FR-06):
- *   PENDING --START--> RUNNING --PAUSE--> PAUSED --RESUME--> RUNNING --STOP--> COMPLETED
- *   PAUSED --STOP--> COMPLETED
- */
-const TRANSITIONS: Record<JobAction, { from: JobStatus[]; to: JobStatus }> = {
-  START: { from: ['PENDING'], to: 'RUNNING' },
-  PAUSE: { from: ['RUNNING'], to: 'PAUSED' },
-  RESUME: { from: ['PAUSED'], to: 'RUNNING' },
-  STOP: { from: ['RUNNING', 'PAUSED'], to: 'COMPLETED' },
-};
-
+/** Áp state machine FR-06 (định nghĩa ở `@factory-pulse/contracts`, `JOB_TRANSITIONS`) và kèm lý do khi bị từ chối. */
 export function transition(current: JobStatus, action: JobAction): TransitionResult {
-  const rule = TRANSITIONS[action];
-  if (rule.from.includes(current)) return { ok: true, next: rule.to };
+  const next = nextJobStatus(current, action);
+  if (next) return { ok: true, next };
   return { ok: false, reason: `Không thể ${action} khi Job đang ${current}` };
 }
