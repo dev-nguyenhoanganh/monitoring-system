@@ -11,6 +11,7 @@ import { readJson, writeJson } from '@/utils/storage';
 import { buildMenu } from './menu';
 
 const auth = useAuthStore();
+const isDemo = import.meta.env.MODE === 'demo';
 const route = useRoute();
 const router = useRouter();
 
@@ -87,6 +88,13 @@ async function logout() {
           </svg>
           <span>FactoryPulse</span>
         </router-link>
+        <el-tooltip
+          v-if="isDemo"
+          content="Bản demo: dữ liệu giả lập chạy trong trình duyệt, tải lại trang sẽ reset"
+          placement="bottom"
+        >
+          <span class="demo-tag">Demo</span>
+        </el-tooltip>
       </div>
 
       <!-- margin-left: auto đẩy indicator sát về phía menu user -->
@@ -221,6 +229,23 @@ async function logout() {
   font-weight: 700;
   font-size: 17px;
   letter-spacing: -0.01em;
+}
+
+.demo-tag {
+  padding: 1px 7px;
+  border: 1px solid $accent;
+  border-radius: 4px;
+  color: $accent;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: default;
+
+  // Màn hình điện thoại hẹp: nhường chỗ cho menu user (trang login vẫn báo đây là bản demo).
+  @media (max-width: 480px) {
+    display: none;
+  }
 }
 
 .conn-slot {

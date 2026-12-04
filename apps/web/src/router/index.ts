@@ -1,7 +1,7 @@
 import type { Role } from '@factory-pulse/contracts';
 import { Bell, Monitor, Odometer, Tickets } from '@element-plus/icons-vue';
 import type { Component } from 'vue';
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { homePathFor, resolveAccess } from './access';
 
@@ -80,7 +80,9 @@ const routes: RouteRecordRaw[] = [
 ];
 
 export const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  // Bản demo được host tĩnh (GitHub Pages, Firebase Hosting) không có rewrite về index.html
+  // → dùng hash (`/#/machines`) để F5 ở mọi trang vẫn chạy. Build thường giữ URL sạch.
+  history: import.meta.env.MODE === 'demo' ? createWebHashHistory(import.meta.env.BASE_URL) : createWebHistory(import.meta.env.BASE_URL),
   routes,
 });
 

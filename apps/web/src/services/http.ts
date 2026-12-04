@@ -10,6 +10,11 @@ export function bindAuth(next: AuthBridge): void {
 
 export const http = createHttpClient({
   baseURL: import.meta.env.VITE_API_BASE || API_BASE_PATH,
+  // Bản demo: không có server, request được trả lời bởi mock chạy trong tab (src/demo).
+  // `import.meta.env.MODE` là hằng lúc build → ở build thường nhánh này và chunk demo bị loại bỏ.
+  ...(import.meta.env.MODE === 'demo'
+    ? { adapter: (config) => import('@/demo').then(({ demoAdapter }) => demoAdapter(config)) }
+    : {}),
   auth: {
     getAccessToken: () => bridge?.getAccessToken() ?? null,
     getRefreshToken: () => bridge?.getRefreshToken() ?? null,

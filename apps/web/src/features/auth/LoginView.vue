@@ -9,6 +9,7 @@ import { toAppError } from '@/services/errors';
 import { useAuthStore } from '@/stores/auth';
 
 const auth = useAuthStore();
+const isDemo = import.meta.env.MODE === 'demo';
 const route = useRoute();
 const router = useRouter();
 
@@ -101,6 +102,15 @@ async function submit() {
           Dùng tài khoản được cấp để truy cập dashboard.
         </p>
 
+        <el-alert
+          v-if="isDemo"
+          type="info"
+          :closable="false"
+          show-icon
+          title="Bản demo"
+          description="Dữ liệu giả lập chạy ngay trong trình duyệt, tải lại trang sẽ reset. Chọn một tài khoản demo bên dưới để đăng nhập."
+          class="alert"
+        />
         <el-alert
           v-if="sessionExpired && !errorMessage"
           type="warning"

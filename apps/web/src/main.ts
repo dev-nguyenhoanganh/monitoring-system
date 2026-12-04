@@ -5,10 +5,17 @@ import ElementPlus from 'element-plus';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './app/App.vue';
-import { installRealtime } from './realtime';
+import { installRealtime, setSocketFactory } from './realtime';
 import { router } from './router';
 import { bindAuth, http } from './services/http';
 import { useAuthStore } from './stores/auth';
+
+// Bản demo (`vite build --mode demo`): mock backend chạy ngay trong tab, không cần server.
+// MODE là hằng lúc build → build thường loại bỏ cả nhánh này lẫn chunk `./demo`.
+if (import.meta.env.MODE === 'demo') {
+  const { createDemoSocket } = await import('./demo');
+  setSocketFactory(createDemoSocket);
+}
 
 const app = createApp(App);
 const pinia = createPinia();
