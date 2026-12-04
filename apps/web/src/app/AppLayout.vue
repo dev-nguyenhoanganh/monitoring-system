@@ -41,6 +41,16 @@ watch(
     if (isPhone.value) collapsed.value = true;
   },
 );
+// Xoay máy / đổi cỡ cửa sổ qua mốc điện thoại: đóng overlay và lấy lại trạng thái theo màn hình mới,
+// tránh sidebar 216px còn mở ở chế độ không overlay.
+watch(isPhone, (phone) => {
+  collapsed.value = phone || narrowQuery.matches || readJson<boolean>(COLLAPSE_KEY) === true;
+});
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && overlayOpen.value) collapsed.value = true;
+}
+onMounted(() => window.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange));
 
 const roleTagType = computed(() => (auth.primaryRole === 'OPERATOR' ? 'success' : auth.primaryRole === 'ADMIN' ? 'danger' : 'warning'));
@@ -154,6 +164,7 @@ async function logout() {
         :width="isPhone ? (collapsed ? '0px' : '216px') : collapsed ? '64px' : '216px'"
         class="aside"
         :class="{ 'aside-overlay': isPhone, 'aside-hidden': isPhone && collapsed }"
+        :inert="isPhone && collapsed"
       >
         <el-menu
           :default-active="activeMenu"
@@ -339,7 +350,9 @@ async function logout() {
   z-index: 20;
   box-shadow: 4px 0 16px rgba(15, 23, 34, 0.12);
 
+  // Ẩn hẳn khỏi Tab và screen reader (kèm `inert`), không chỉ thu về width 0.
   &.aside-hidden {
+    visibility: hidden;
     border-right: 0;
     box-shadow: none;
   }
