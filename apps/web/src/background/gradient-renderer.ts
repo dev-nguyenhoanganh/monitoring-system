@@ -18,8 +18,14 @@ void main() {
 
 // cspell:disable -- GLSL: swizzle (xzyw...) và tên hàm built-in không phải từ tiếng Anh.
 // Simplex noise 3D: Ian McEwan, Ashima Arts (MIT) — https://github.com/ashima/webgl-noise
+// highp khi GPU hỗ trợ: mod289/permute của simplex noise tạo giá trị hàng chục nghìn, mediump (fp16
+// trên nhiều GPU di động) sẽ làm noise vỡ hạt. Chỉ máy rất cũ mới rơi về mediump.
 const FRAGMENT_SHADER = /* glsl */ `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 
 uniform vec2 u_res;
 uniform float u_time;

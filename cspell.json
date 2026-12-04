@@ -14,6 +14,7 @@
   "words": [
     "unstub",
     "webglcontextlost",
+    "webglcontextrestored",
     "glsl",
     "ruucm",
     "shadergradient",

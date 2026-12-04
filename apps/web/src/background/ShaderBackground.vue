@@ -28,6 +28,7 @@ let rafId = 0;
 let elapsedSec = START_TIME_SEC;
 let lastTs = 0;
 let lastFrameTs = 0;
+let resizeRaf = 0;
 
 function draw() {
   renderer?.draw(elapsedSec);
@@ -68,6 +69,29 @@ function resize() {
   draw();
 }
 
+// Kéo cửa sổ bắn rất nhiều sự kiện resize → gộp lại, tối đa một lần mỗi frame.
+function scheduleResize() {
+  if (resizeRaf) return;
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0;
+    resize();
+  });
+}
+
+/** Tạo renderer và vẽ khung đầu tiên. Dùng lúc mount và khi trình duyệt khôi phục context. */
+function init(): boolean {
+  if (!canvas.value) return false;
+  renderer = createGradientRenderer(canvas.value, BACKGROUND_PALETTE);
+  failed.value = !renderer;
+  if (!renderer) return false;
+  resize();
+  sync();
+  return true;
+}
+
+// GPU reset, driver cập nhật, quá nhiều context... → trình duyệt thu hồi context.
+// preventDefault() báo là app muốn khôi phục; trong lúc chờ thì hiện nền CSS tĩnh.
+// Tài nguyên GL cũ đã mất cùng context nên không gọi destroy() (loseContext sẽ chặn khôi phục).
 function onContextLost(e: Event) {
   e.preventDefault();
   stop();
@@ -75,27 +99,27 @@ function onContextLost(e: Event) {
   failed.value = true;
 }
 
+function onContextRestored() {
+  init();
+}
+
 onMounted(() => {
-  if (!canvas.value) return;
-  renderer = createGradientRenderer(canvas.value, BACKGROUND_PALETTE);
-  if (!renderer) {
-    failed.value = true;
-    return;
-  }
+  if (!init() || !canvas.value) return;
   canvas.value.addEventListener('webglcontextlost', onContextLost);
-  window.addEventListener('resize', resize);
+  canvas.value.addEventListener('webglcontextrestored', onContextRestored);
+  window.addEventListener('resize', scheduleResize);
   document.addEventListener('visibilitychange', sync);
-  resize();
-  sync();
 });
 
 watch(animating, sync);
 
 onBeforeUnmount(() => {
   stop();
-  window.removeEventListener('resize', resize);
+  cancelAnimationFrame(resizeRaf);
+  window.removeEventListener('resize', scheduleResize);
   document.removeEventListener('visibilitychange', sync);
   canvas.value?.removeEventListener('webglcontextlost', onContextLost);
+  canvas.value?.removeEventListener('webglcontextrestored', onContextRestored);
   renderer?.destroy();
   renderer = null;
 });
