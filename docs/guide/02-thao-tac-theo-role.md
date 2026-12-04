@@ -35,8 +35,34 @@ Phiên đăng nhập tự gia hạn (refresh token). Chỉ khi refresh token h�
 | Trạng thái máy | Mỗi ô là một máy, màu theo trạng thái, kèm nhiệt độ. Di chuột để xem chi tiết, bấm để mở trang máy |
 | Phân bố trạng thái | Donut số máy theo trạng thái |
 | OEE trend, Production trend, Downtime Pareto | Biểu đồ theo khoảng thời gian đã chọn. Nhãn **Simulated** nghĩa là số liệu do mock mô phỏng |
+| Production Waterfall | Sản lượng kế hoạch trừ lần lượt ba loại tổn thất OEE, còn lại sản phẩm đạt (xem bên dưới) |
+| Machine Status Timeline | Mỗi máy một hàng, mỗi đoạn trạng thái là một thanh màu (xem bên dưới) |
 
 Bộ lọc phía trên: **line** (Line 1/2/3) và khoảng **4 giờ / 8 giờ / 24 giờ**. Bộ lọc được lưu trên URL (`?line=&range=`), nên có thể gửi link cho người khác. **Làm mới** tải lại toàn bộ số liệu REST.
+
+### Production Waterfall
+
+![Downtime Pareto và Production Waterfall](images/13-dashboard-pareto-waterfall.png)
+
+Đọc từ trái sang phải:
+
+| Cột | Ý nghĩa |
+|---|---|
+| Kế hoạch | Sản lượng lý thuyết = thời gian kế hoạch (không tính thời gian bảo trì) × tốc độ lý tưởng |
+| Dừng máy | Tổn thất **Availability**: sản phẩm mất do máy dừng hoặc chờ |
+| Chạy chậm | Tổn thất **Performance**: máy chạy nhưng chậm hơn tốc độ lý tưởng |
+| Sản phẩm lỗi | Tổn thất **Quality**: sản phẩm làm ra nhưng không đạt |
+| Đạt | Sản phẩm đạt = Kế hoạch − ba loại tổn thất, xấp xỉ Kế hoạch × OEE |
+
+Cột tổng màu xanh đứng từ 0, cột tổn thất màu cam "treo" từ mức còn lại trước đó. Di chuột vào cột để xem số sản phẩm và tỉ lệ % so với kế hoạch. Cột tổn thất cao nhất là chỗ nên cải thiện trước.
+
+### Machine Status Timeline
+
+![Machine Status Timeline](images/14-dashboard-timeline.png)
+
+Mỗi hàng là một máy (mã máy ở trục trái), trục ngang là thời gian. Màu giống lưới máy: xanh lá đang chạy, xanh dương chờ, cam dừng, tím bảo trì, xám mất tín hiệu. Di chuột vào một thanh để xem máy, trạng thái, giờ bắt đầu, giờ kết thúc và thời lượng. Đoạn đang diễn ra được kéo dài tới thời điểm tải dữ liệu.
+
+Mock chỉ lưu lịch sử từ lúc server khởi động, nên ngay sau `pnpm dev` timeline chỉ dài vài phút và nhãn giờ trên trục ngang có thể lặp lại. Để server chạy lâu hơn thì timeline đầy đủ hơn.
 
 Ô máy và các thẻ máy/sản lượng cập nhật realtime. Thẻ Andon và OEE làm mới mỗi 30 giây và ngay sau khi có sự kiện Andon.
 
