@@ -4,6 +4,15 @@
   "private": true,
   "type": "module",
   "description": "Mock REST + WebSocket + sync server with chaos modes (Phase 0–4)",
+  "exports": {
+    "./core": "./src/core.ts"
+  },
+  "imports": {
+    "#crypto": {
+      "browser": "./src/platform/crypto.browser.ts",
+      "default": "./src/platform/crypto.ts"
+    }
+  },
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "dev:chaos": "tsx watch src/main.ts --chaos",

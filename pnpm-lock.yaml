@@ -60,6 +60,9 @@ importers:
         specifier: ^4.6.5
         version: 4.6.5(vue@3.5.47(typescript@5.9.3))
     devDependencies:
+      '@factory-pulse/mock-server':
+        specifier: workspace:*
+        version: link:../../mock-server
       '@types/node':
         specifier: ^22.19.1
         version: 22.20.7

@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomId } from '#crypto';
 
 export const nowIso = (): string => new Date().toISOString();
-export const newId = (): string => randomUUID();
+export const newId = (): string => randomId();
 
 /** PRNG có seed (mulberry32) để seed data lặp lại được giữa các lần chạy. */
 export function createRng(seed: number): () => number {

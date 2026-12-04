@@ -1,6 +1,6 @@
 import { WS_PATH } from '@factory-pulse/contracts';
 import { readonly, shallowReactive, watch } from 'vue';
-import { RealtimeClient } from './client';
+import { RealtimeClient, type WebSocketFactory, type WebSocketLike } from './client';
 import type { RealtimeState } from './types';
 
 /** Cầu nối tới auth store, gắn trong `installRealtime` (giống `bindAuth` của http client) để tránh import vòng. */
@@ -15,9 +15,17 @@ function wsUrl(token: string): string {
   return `${base}?token=${encodeURIComponent(token)}`;
 }
 
+let socketFactory: WebSocketFactory | null = null;
+
+/** Thay WebSocket thật (bản demo dùng socket giả trong tab). Gọi trước `installRealtime`. */
+export function setSocketFactory(factory: WebSocketFactory): void {
+  socketFactory = factory;
+}
+
 /** Kết nối WebSocket DUY NHẤT của app. Chỉ mở khi `start()` (sau login). */
 export const realtime = new RealtimeClient({
   buildUrl: wsUrl,
+  createSocket: (url) => (socketFactory ? socketFactory(url) : (new WebSocket(url) as unknown as WebSocketLike)),
   getToken: () => bridge?.getAccessToken() ?? null,
   refreshToken: () => bridge?.refresh() ?? Promise.resolve(),
 });
