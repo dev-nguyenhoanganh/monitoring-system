@@ -14,8 +14,8 @@ const route = useRoute();
 const router = useRouter();
 
 const menu = computed(() => buildMenu(appRoutes, auth.roles));
-// /machines/MCH-001 vẫn sáng mục "Máy móc".
 const menuBadges = useAndonBadge();
+// /machines/MCH-001 vẫn sáng mục "Máy móc".
 const activeMenu = computed(() => menu.value.find((m) => route.path === m.path || route.path.startsWith(`${m.path}/`))?.path ?? '');
 
 const COLLAPSE_KEY = 'fp.sidebarCollapsed';
