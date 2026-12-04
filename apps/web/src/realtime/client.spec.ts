@@ -242,6 +242,39 @@ describe('RealtimeClient – reconnect, heartbeat, token', () => {
     expect(last().url).toContain('token=tok-2');
   });
 
+  it('refresh của phiên cũ (trước stop/start) không lên lịch reconnect', async () => {
+    const releases: Array<() => void> = [];
+    refreshToken.mockImplementation(() => new Promise<void>((r) => releases.push(r)));
+    const c = makeClient();
+    c.start();
+    last().serverClose(4402); // phiên 1: refresh đang chạy
+    c.stop();
+    c.start();
+    last().serverClose(4402); // phiên 2: refresh đang chạy
+    releases[0]!();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sockets).toHaveLength(2); // refresh phiên 1 xong không mở socket nào
+    releases[1]!();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(3);
+  });
+
+  it('WELCOME trùng id ở lần reconnect vẫn mở kết nối và gửi lại SUBSCRIBE', () => {
+    const c = makeClient();
+    c.subscribe('jobs');
+    c.start();
+    last().readyState = 1;
+    const welcome = { type: 'WELCOME', id: 'w-1', ts: '', payload: { userId: 'U-2', heartbeatIntervalMs: 15_000, serverTime: '' } } as const;
+    last().receive(welcome);
+    expect(c.getState().status).toBe('open');
+    last().serverClose(1006);
+    vi.advanceTimersByTime(1_000);
+    last().readyState = 1;
+    last().receive(welcome);
+    expect(c.getState().status).toBe('open');
+    expect(last().frames('SUBSCRIBE')).toEqual([['jobs']]);
+  });
+
   it('stop() đóng socket, huỷ timer reconnect và không kết nối lại', () => {
     const c = makeClient();
     c.start();

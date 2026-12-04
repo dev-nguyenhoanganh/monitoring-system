@@ -76,6 +76,8 @@ export class RealtimeClient {
   private lastActivity = 0;
   private lastStateEmit = 0;
   private msgSeq = 0;
+  /** Tăng mỗi lần start()/stop(): callback async của phiên cũ (ví dụ refresh token) tự bỏ qua. */
+  private session = 0;
 
   private readonly refCounts = new Map<WsChannel, number>();
   private readonly channelHandlers = new Map<WsChannel, Set<Listener<ServerEventMessage>>>();
@@ -110,6 +112,7 @@ export class RealtimeClient {
   start(): void {
     if (this.started) return;
     this.started = true;
+    this.session++;
     this.setState({ status: 'connecting', attempt: 0, nextRetryAt: null });
     this.connect();
   }
@@ -117,6 +120,7 @@ export class RealtimeClient {
   /** Đóng hẳn (logout). Giữ nguyên danh sách subscription để lần start sau gửi lại. */
   stop(): void {
     this.started = false;
+    this.session++;
     this.clearTimers();
     this.teardownSocket(1000, 'client stop');
     this.setState({ status: 'closed', attempt: 0, nextRetryAt: null });
@@ -236,11 +240,12 @@ export class RealtimeClient {
       // Token hết hạn lúc handshake: refresh qua http client (single-flight) rồi mới kết nối lại.
       // Refresh thất bại hẳn → http client báo hết phiên → auth store clear → stop() được gọi.
       this.setState({ status: 'reconnecting', nextRetryAt: null });
+      const session = this.session;
       this.opts
         .refreshToken()
         .catch((err: unknown) => this.opts.log('refresh token cho WebSocket thất bại', err))
         .finally(() => {
-          if (this.started && !this.ws && !this.reconnectTimer) this.scheduleReconnect();
+          if (session === this.session && this.started && !this.ws && !this.reconnectTimer) this.scheduleReconnect();
         });
       return;
     }
@@ -303,7 +308,9 @@ export class RealtimeClient {
       return;
     }
     if (!msg || typeof msg.type !== 'string' || typeof msg.id !== 'string') return;
-    if (!this.recentIds.add(msg.id)) return; // trùng
+    // WELCOME là message điều khiển của từng kết nối: không dedupe, kẻo server đánh id theo kết nối
+    // làm WELCOME của lần reconnect bị coi là trùng và client không bao giờ sang 'open'.
+    if (msg.type !== 'WELCOME' && !this.recentIds.add(msg.id)) return; // trùng
 
     switch (msg.type) {
       case 'WELCOME':
