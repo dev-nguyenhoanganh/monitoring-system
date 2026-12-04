@@ -6,7 +6,9 @@ Bộ tài liệu này dành cho người chạy thử và vận hành FactoryPul
 |---|---|
 | [01 – Cài đặt và chạy](01-cai-dat-va-chay.md) | Yêu cầu, cài đặt, các lệnh chạy, kiểm tra app đã lên |
 | [02 – Thao tác theo role](02-thao-tac-theo-role.md) | Từng màn hình: Dashboard, Máy móc, Andon, Jobs; ai được làm gì |
-| [03 – Vận hành](03-van-hanh.md) | Chaos mode, cấu hình, kiểm tra sức khoẻ, xử lý sự cố |
+| [03 – Vận hành](03-van-hanh.md) | Chaos mode, cấu hình, kiểm tra sức khoẻ, bản demo GitHub Pages, xử lý sự cố |
+
+Muốn xem nhanh mà không cài đặt: mở **bản demo** tại https://dev-nguyenhoanganh.github.io/monitoring-system/ và bấm một tài khoản demo ở trang đăng nhập.
 
 ## Tóm tắt nhanh
 
