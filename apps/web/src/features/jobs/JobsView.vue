@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePolling } from '@/composables/usePolling';
+import { useRealtime, useResync } from '@/realtime';
 import { machinesApi } from '@/services/api/machines';
 import { toAppError } from '@/services/errors';
 import { useAuthStore } from '@/stores/auth';
@@ -24,7 +25,8 @@ import {
   type JobFilters,
 } from './job-actions';
 
-const POLL_MS = 10_000;
+/** Lưới an toàn khi lỡ event WS; cập nhật chính đến từ kênh `jobs`. */
+const SAFETY_POLL_MS = 60_000;
 
 const route = useRoute();
 const router = useRouter();
@@ -74,7 +76,13 @@ function closeJob() {
 }
 const hasFilters = computed(() => !!(filters.value.status || filters.value.machineId || filters.value.mine));
 
-usePolling(() => Promise.all([store.reload({ silent: true }), store.refreshCurrent()]), POLL_MS);
+// Realtime: JOB_STATUS_CHANGED mang Job đầy đủ → upsert vào list + drawer. Sau reconnect lấy lại snapshot.
+useRealtime('jobs', (msg) => {
+  if (msg.type === 'JOB_STATUS_CHANGED') store.upsertJob(msg.payload);
+});
+const resync = () => Promise.all([store.reload({ silent: true }), store.refreshCurrent()]);
+useResync(() => void resync());
+usePolling(resync, SAFETY_POLL_MS);
 
 // Danh sách máy cho filter (operator: 10 máy được giao).
 const machines = shallowRef<Machine[]>([]);

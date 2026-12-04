@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus';
 import { computed, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePolling } from '@/composables/usePolling';
+import { useResync } from '@/realtime';
 import { toAppError } from '@/services/errors';
 import { useAndonStore } from '@/stores/andon';
 import { useAuthStore } from '@/stores/auth';
@@ -25,7 +26,8 @@ import AlertStatusTag from './components/AlertStatusTag.vue';
 import ResolveAlertDialog from './components/ResolveAlertDialog.vue';
 import SeverityTag from './components/SeverityTag.vue';
 
-const POLL_MS = 10_000;
+/** Lưới an toàn khi lỡ event WS; cập nhật chính đến từ `useAndonBadge` (ANDON_ALERT_*). */
+const SAFETY_POLL_MS = 60_000;
 
 const route = useRoute();
 const router = useRouter();
@@ -48,8 +50,9 @@ function update(patch: Partial<AndonFilters>) {
 }
 const hasFilters = computed(() => !!(filters.value.status || filters.value.severity));
 
-// Realtime (WS) sẽ cập nhật store trực tiếp; tạm thời poll REST.
-usePolling(() => store.reload({ silent: true }), POLL_MS);
+// Event ANDON_ALERT_* được AppLayout (useAndonBadge) đưa vào store. Sau reconnect thì lấy lại snapshot.
+useResync(() => void store.reload({ silent: true }));
+usePolling(() => store.reload({ silent: true }), SAFETY_POLL_MS);
 
 // ---------- hiển thị ----------
 function userLabel(id: string | null): string {
@@ -94,7 +97,7 @@ const detail = computed(() => store.current);
         <h1>Andon</h1>
         <p>
           <span class="num">{{ store.total }}</span> cảnh báo ·
-          <b class="open-count num">{{ store.openCount }}</b> đang mở · tự làm mới mỗi 10 giây
+          <b class="open-count num">{{ store.openCount }}</b> đang mở · cập nhật realtime
         </p>
       </div>
       <el-button
