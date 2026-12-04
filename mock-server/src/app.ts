@@ -1,73 +1,34 @@
 import { createServer, type Server } from 'node:http';
 import { API_BASE_PATH } from '@factory-pulse/contracts';
-import { config } from './config';
-import { seedStore } from './data/seed';
-import { EventBus } from './domain/events';
-import { Store } from './domain/store';
-import { Router } from './http/router';
-import { Hub } from './realtime/hub';
-import { TelemetrySimulator } from './realtime/simulator';
-import { registerAndonRoutes } from './routes/andon';
-import { registerAuthRoutes } from './routes/auth';
-import { registerDashboardRoutes } from './routes/dashboard';
-import { registerDevRoutes } from './routes/dev';
-import { registerJobRoutes } from './routes/jobs';
-import { registerMachineRoutes } from './routes/machines';
-import { registerSyncRoutes } from './routes/sync';
+import { createMockCore, type CoreOptions, type MockCore } from './core';
+import { handleNodeRequest } from './http/node-adapter';
+import { WsGateway } from './realtime/ws-gateway';
 
-export interface App {
+export interface App extends Omit<MockCore, 'close'> {
   server: Server;
-  store: Store;
-  bus: EventBus;
-  hub: Hub;
-  simulator: TelemetrySimulator;
   close(): Promise<void>;
 }
 
-export interface AppOptions {
-  seed?: number;
-  machineCount?: number;
-  /** false trong test để điều khiển tick bằng tay. */
-  simulate?: boolean;
-}
+export type AppOptions = CoreOptions;
 
+/** Mock server chạy trên Node: lõi (`core.ts`) + node:http + WebSocket (`ws`). */
 export function createApp(options: AppOptions = {}): App {
-  const store = new Store();
-  seedStore(store, { seed: options.seed ?? config.seed, machineCount: options.machineCount ?? config.machineCount });
-  const bus = new EventBus();
-  const hub = new Hub(store, bus);
-  const simulator = new TelemetrySimulator(store, bus, config.telemetryIntervalMs);
-
-  const api = new Router(API_BASE_PATH);
-  const deps = { store, bus };
-  registerAuthRoutes(api, deps);
-  registerMachineRoutes(api, deps);
-  registerJobRoutes(api, deps);
-  registerDashboardRoutes(api, deps);
-  registerAndonRoutes(api, deps);
-  registerSyncRoutes(api, deps);
-
-  const dev = new Router();
-  registerDevRoutes(dev, hub);
+  const core = createMockCore(options);
+  const gateway = new WsGateway(core.hub);
 
   const server = createServer((req, res) => {
-    const target = req.url?.startsWith(API_BASE_PATH) ? api : dev;
-    void target.handle(req, res);
+    const target = req.url?.startsWith(API_BASE_PATH) ? core.api : core.dev;
+    void handleNodeRequest(target, req, res);
   });
-  server.on('upgrade', (req, socket, head) => hub.handleUpgrade(req, socket, head));
-
-  if (options.simulate !== false) simulator.start();
+  server.on('upgrade', (req, socket, head) => gateway.handleUpgrade(req, socket, head));
 
   return {
+    ...core,
     server,
-    store,
-    bus,
-    hub,
-    simulator,
     close: () =>
       new Promise<void>((resolve) => {
-        simulator.stop();
-        hub.close();
+        core.close();
+        gateway.close();
         server.close(() => resolve());
         server.closeAllConnections();
       }),

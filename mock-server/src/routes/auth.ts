@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomToken, verifyPassword } from '#crypto';
 import type {
   LoginRequest,
   LoginResponse,
@@ -9,7 +9,6 @@ import type {
   UserProfile,
 } from '@factory-pulse/contracts';
 import { signJwt } from '../auth/jwt';
-import { verifyPassword } from '../auth/password';
 import { config } from '../config';
 import type { UserRecord } from '../domain/store';
 import { HttpError, requireBody, requireString, type Router } from '../http/router';
@@ -33,7 +32,7 @@ function issueTokens({ store }: Deps, user: UserRecord, deviceId?: string): Toke
     { sub: user.id, username: user.username, roles: user.roles, factoryIds: user.factoryIds, ...(deviceId ? { deviceId } : {}), iat: nowSec, exp },
     config.jwtSecret,
   );
-  const refreshToken = randomBytes(32).toString('base64url');
+  const refreshToken = randomToken(32);
   store.refreshTokens.set(refreshToken, {
     token: refreshToken,
     userId: user.id,

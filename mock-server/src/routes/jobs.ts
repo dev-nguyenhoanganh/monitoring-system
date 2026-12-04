@@ -56,7 +56,7 @@ export function registerJobRoutes(router: Router, deps: Deps): void {
     if (body.sequence !== undefined && (!Number.isInteger(body.sequence) || body.sequence < 1)) {
       throw new HttpError(400, 'VALIDATION_ERROR', 'sequence phải là số nguyên >= 1');
     }
-    const deviceId = (ctx.req.headers['x-device-id'] as string | undefined) ?? ctx.user.deviceId ?? null;
+    const deviceId = ctx.headers['x-device-id'] ?? ctx.user.deviceId ?? null;
     const outcome = applyJobAction(store, bus, {
       jobId: job.id,
       action,
