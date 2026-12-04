@@ -20,6 +20,8 @@ Menu bên trái chỉ hiện mục mà role được vào. Gõ thẳng URL của
 
   ![Chỉ báo đang kết nối lại](images/03-connection-indicator.png)
 
+- **Nút tạm dừng nền động** (biểu tượng ⏸/▶ cạnh chỉ báo Realtime; trang đăng nhập có ở góc trên phải): bật/tắt animation của nền gradient. Lựa chọn được nhớ trên trình duyệt. Mặc định nền chạy trên máy tính và đứng yên trên điện thoại. Nếu hệ điều hành bật "giảm chuyển động" (reduced motion), nền luôn đứng yên và nút bị khóa.
+
 - **Menu tài khoản** (tên + role): đăng xuất.
 - Nút ☰ thu gọn sidebar. Màn hình hẹp (≤ 900px) tự thu gọn.
 
