@@ -117,6 +117,9 @@ export function parseInterval(value: string | null, fallbackMs: number): number 
 }
 
 /** Cắt các đoạn timeline theo [fromMs, toMs]; đoạn đang mở (`to: null`) giữ nguyên `null`. */
+/** Độ lệch cho phép giữa `to` client gửi lên và đồng hồ server khi xét đoạn đang mở. */
+const OPEN_TOLERANCE_MS = 60_000;
+
 export function clipTimeline(
   segments: readonly MachineTimelineSegment[],
   fromMs: number,
@@ -128,8 +131,9 @@ export function clipTimeline(
     const start = Date.parse(seg.from);
     const end = seg.to ? Date.parse(seg.to) : Number.POSITIVE_INFINITY;
     if (fromMs >= toMs || end <= fromMs || start >= toMs) continue;
-    // Đoạn đang mở chỉ giữ `to: null` khi khoảng chọn kéo tới hiện tại; nếu `toMs` ở quá khứ thì cắt tại `toMs`.
-    const stillOpen = seg.to === null && toMs >= nowMs;
+    // Đoạn đang mở giữ `to: null` khi khoảng chọn kéo tới "bây giờ". `toMs` của client thường trễ vài ms so với
+    // đồng hồ server, nên chỉ coi là quá khứ khi trễ hơn OPEN_TOLERANCE_MS; khi đó cắt đoạn tại `toMs`.
+    const stillOpen = seg.to === null && toMs >= nowMs - OPEN_TOLERANCE_MS;
     out.push({
       status: seg.status,
       from: new Date(Math.max(start, fromMs)).toISOString(),
