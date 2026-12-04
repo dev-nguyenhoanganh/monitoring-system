@@ -20,7 +20,7 @@ Mở http://localhost:5173 và đăng nhập bằng một tài khoản demo (nú
 | `supervisor` | SUPERVISOR | `/dashboard` | Dashboard, Máy móc, Andon, Jobs |
 | `operator` | OPERATOR | `/machines` | Máy móc, Jobs (chỉ 10 máy được phân công) |
 
-Andon và Jobs (#7) hiện là trang placeholder.
+Hướng dẫn thao tác từng màn hình cho người dùng: [docs/guide](../../docs/guide/README.md).
 
 ## Script
 

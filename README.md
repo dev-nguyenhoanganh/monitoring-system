@@ -4,6 +4,7 @@ Industrial production monitoring system — learning project.
 
 - Spec: [docs/FactoryPulse-SRS.md](docs/FactoryPulse-SRS.md)
 - Learning roadmap & gap analysis: [docs/learning/ROADMAP.md](docs/learning/ROADMAP.md)
+- **Hướng dẫn thao tác và vận hành (tiếng Việt):** [docs/guide/README.md](docs/guide/README.md)
 
 ## Layout
 
