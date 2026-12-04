@@ -46,6 +46,8 @@ export const useJobsStore = defineStore('jobs', () => {
       if (seq !== requestSeq) return;
       let merged: { items: Job[]; total: number } = { items: page.items, total: page.total };
       for (const job of freshDuringReload.values()) {
+        const snap = merged.items.find((j) => j.id === job.id);
+        if (snap && Date.parse(snap.updatedAt) >= Date.parse(job.updatedAt)) continue; // server đã mới hơn
         merged = upsertIntoPage(merged, job, { matches: jobMatches(job, filters.value), prependIfNew: false, size: filters.value.size });
       }
       freshDuringReload.clear();
@@ -69,7 +71,14 @@ export const useJobsStore = defineStore('jobs', () => {
     return reload();
   }
 
+  /** Bản đang giữ mới hơn bản vừa nhận (ví dụ GET chậm về sau response của action) → bỏ qua. */
+  function isStale(job: Job): boolean {
+    const known = items.value.find((j) => j.id === job.id) ?? (current.value?.id === job.id ? current.value : null);
+    return !!known && Date.parse(known.updatedAt) > Date.parse(job.updatedAt);
+  }
+
   function upsertJob(job: Job): void {
+    if (isStale(job)) return;
     // Map được xoá khi reload bắt đầu và khi nó xong, nên chỉ giữ các bản upsert trong lúc reload đang chạy.
     freshDuringReload.set(job.id, job);
     // `mine` không kiểm được ở client → Job đã có trong trang thì giữ nếu khớp status/machine.

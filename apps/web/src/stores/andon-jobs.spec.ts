@@ -187,11 +187,19 @@ describe('jobs store', () => {
       }),
     );
     const poll = store.reload({ silent: true });
-    jobsApi.action.mockResolvedValue(job('J1', { status: 'RUNNING' }));
+    jobsApi.action.mockResolvedValue(job('J1', { status: 'RUNNING', updatedAt: '2026-12-04T08:02:00Z' }));
     await store.runAction('J1', 'START');
     respond();
     await poll;
     expect(store.items[0]!.status).toBe('RUNNING');
     expect(store.loading).toBe(false);
+  });
+  it('bỏ qua bản Job cũ hơn (GET chậm về sau action)', async () => {
+    const store = useJobsStore();
+    jobsApi.list.mockResolvedValueOnce({ items: [job('J1')], page: 1, size: 20, total: 1 });
+    await store.reload();
+    store.upsertJob(job('J1', { status: 'RUNNING', updatedAt: '2026-12-04T08:05:00Z' }));
+    store.upsertJob(job('J1', { status: 'PENDING', updatedAt: '2026-12-04T08:01:00Z' }));
+    expect(store.items[0]!.status).toBe('RUNNING');
   });
 });
