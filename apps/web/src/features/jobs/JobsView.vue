@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePolling } from '@/composables/usePolling';
+import { useIsPhone } from '@/composables/useMediaQuery';
 import { useRealtime, useResync } from '@/realtime';
 import { machinesApi } from '@/services/api/machines';
 import { toAppError } from '@/services/errors';
@@ -25,6 +26,8 @@ import {
   type JobFilters,
 } from './job-actions';
 
+/** Điện thoại: ẩn cột phụ, bấm vào dòng để xem đầy đủ. */
+const isPhone = useIsPhone();
 /** Lưới an toàn khi lỡ event WS; cập nhật chính đến từ kênh `jobs`. */
 const SAFETY_POLL_MS = 60_000;
 
@@ -294,6 +297,7 @@ watch(
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Sản phẩm"
             prop="productCode"
             min-width="110"
@@ -323,6 +327,7 @@ watch(
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Bắt đầu"
             width="140"
           >
@@ -331,6 +336,7 @@ watch(
             </template>
           </el-table-column>
           <el-table-column
+            v-if="!isPhone"
             label="Kết thúc"
             width="140"
           >
@@ -361,7 +367,7 @@ watch(
     <el-drawer
       :model-value="!!openId"
       :title="job ? `Job ${job.code}` : `Job ${openId}`"
-      size="440px"
+      :size="isPhone ? '100%' : '440px'"
       class="fp-drawer"
       data-testid="job-drawer"
       @close="closeJob"

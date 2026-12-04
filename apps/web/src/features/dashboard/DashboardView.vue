@@ -446,6 +446,11 @@ const currentLineName = computed(() => (lineId.value ? (lineNames.value.get(line
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
   margin-bottom: 12px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
 }
 
 .hint-icon {
