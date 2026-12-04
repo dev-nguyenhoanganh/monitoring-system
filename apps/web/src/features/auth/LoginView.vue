@@ -4,6 +4,7 @@ import { Lock, User } from '@element-plus/icons-vue';
 import type { FormInstance, FormRules } from 'element-plus';
 import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import MotionToggle from '@/background/MotionToggle.vue';
 import { homePathFor, ROLE_LABELS, safeRedirect } from '@/router/access';
 import { toAppError } from '@/services/errors';
 import { useAuthStore } from '@/stores/auth';
@@ -96,6 +97,9 @@ async function submit() {
     </section>
 
     <section class="form-side">
+      <div class="motion-slot">
+        <MotionToggle variant="light" />
+      </div>
       <div class="card">
         <h2>Đăng nhập</h2>
         <p class="muted sub">
@@ -213,10 +217,16 @@ async function submit() {
   display: flex;
   align-items: center;
   padding: 48px;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 28px 28px,
-    $sidebar-bg;
+  @include glass-dark(0.74);
+  // Lưới kỹ thuật mờ phủ trên lớp kính tối.
+  background-image:
+    linear-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(180deg, rgb(255 255 255 / 6%) 0%, rgb(255 255 255 / 0%) 60%);
+  background-size:
+    28px 28px,
+    28px 28px,
+    auto;
   color: #fff;
   border-right: 3px solid $accent;
 
@@ -273,14 +283,28 @@ h1 {
 }
 
 .form-side {
+  position: relative;
   display: grid;
   place-items: center;
   padding: 32px 16px;
 }
 
+.motion-slot {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
 .card {
+  @include glass-surface(0.72);
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
+  padding: 32px 28px;
+  border-radius: $radius + 8px;
+
+  @media (max-width: 480px) {
+    padding: 24px 18px;
+  }
 
   h2 {
     margin: 0;
@@ -304,7 +328,7 @@ h1 {
 .demo {
   margin-top: 32px;
   padding-top: 20px;
-  border-top: 1px dashed $border;
+  border-top: 1px dashed rgb(28 39 51 / 16%);
 }
 
 .demo-title {
@@ -332,17 +356,35 @@ h1 {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid $border;
-  border-radius: 6px;
-  background: $surface;
+  border: 1px solid $glass-edge;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 50%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 85%);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    transform 0.15s;
 
   &:hover {
     border-color: var(--el-color-primary-light-3);
-    background: var(--el-color-primary-light-9);
+    background: rgb(255 255 255 / 85%);
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.99);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover,
+    &:active {
+      transform: none;
+    }
   }
 }
 

@@ -469,7 +469,7 @@ watch(
   }
 
   :deep(th.el-table__cell) {
-    background: #f7f9fb;
+    background: rgb(255 255 255 / 45%);
     color: $text-muted;
     font-weight: 600;
     font-size: 12px;

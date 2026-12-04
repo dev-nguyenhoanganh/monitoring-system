@@ -3,6 +3,7 @@ import { ArrowDown, Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAndonBadge } from '@/features/andon/useAndonBadge';
+import MotionToggle from '@/background/MotionToggle.vue';
 import ConnectionIndicator from '@/components/ConnectionIndicator.vue';
 import { useIsPhone } from '@/composables/useMediaQuery';
 import { appRoutes } from '@/router';
@@ -120,6 +121,9 @@ async function logout() {
 
       <!-- margin-left: auto đẩy indicator sát về phía menu user -->
       <ConnectionIndicator class="conn-slot" />
+      <div class="motion-slot">
+        <MotionToggle />
+      </div>
       <el-dropdown
         trigger="click"
         @command="(c: string) => c === 'logout' && logout()"
@@ -223,7 +227,9 @@ async function logout() {
   align-items: center;
   justify-content: space-between;
   padding: 0 16px 0 10px;
-  background: $sidebar-bg;
+  @include glass-dark;
+  position: relative;
+  z-index: 2;
   color: #fff;
   border-bottom: 2px solid $accent;
 }
@@ -281,7 +287,11 @@ async function logout() {
 
 .conn-slot {
   margin-left: auto;
-  margin-right: 12px;
+  margin-right: 4px;
+}
+
+.motion-slot {
+  margin-right: 8px;
 }
 
 .user {
@@ -341,8 +351,9 @@ async function logout() {
     padding: 0 8px 0 4px;
   }
 
-  .conn-slot {
-    margin-right: 4px;
+  .conn-slot,
+  .motion-slot {
+    margin-right: 2px;
   }
 
   .user {
@@ -384,20 +395,27 @@ async function logout() {
 }
 
 .aside {
-  background: $surface;
-  border-right: 1px solid $border;
+  @include glass-surface(0.6);
+  border-width: 0 1px 0 0;
+  border-radius: 0;
   transition: width 0.15s ease;
   overflow-x: hidden;
 }
 
+// Sidebar phủ lên nội dung trên điện thoại: đặc hơn để chữ menu không lẫn với trang bên dưới.
+.aside.aside-overlay {
+  background-color: rgb(255 255 255 / 92%);
+}
+
 .menu {
+  --el-menu-bg-color: transparent;
   border-right: 0;
   padding-top: 8px;
 
   :deep(.el-menu-item) {
     height: 44px;
     margin: 2px 8px;
-    border-radius: 6px;
+    border-radius: 10px;
     font-weight: 500;
   }
 
@@ -430,8 +448,16 @@ async function logout() {
     background: #d93025;
   }
 
+  :deep(.el-menu-item:hover) {
+    background: rgb(255 255 255 / 55%);
+  }
+
+  // Mục đang chọn: một "giọt kính" sáng hơn nền sidebar, có highlight mép trên.
   :deep(.el-menu-item.is-active) {
-    background: var(--el-color-primary-light-9);
+    background: rgb(255 255 255 / 82%);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 2px 8px -2px rgb(16 24 40 / 14%);
     font-weight: 650;
   }
 }
