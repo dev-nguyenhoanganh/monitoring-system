@@ -44,14 +44,15 @@ export function seedStore(store: Store, options: { seed: number; machineCount: n
     const lineId = lineIds[(i - 1) % lineIds.length]!;
     const status = pickStatus();
     const updatedAt = iso(-Math.floor(rand() * 60_000));
+    const type = pick(MACHINE_TYPES, rand);
     const machine: Machine = {
       id,
       code: id,
-      name: `${pick(MACHINE_TYPES, rand)} #${i}`,
+      name: `${type} #${i}`,
       factoryId,
       lineId,
       location: `Zone ${String.fromCharCode(65 + ((i - 1) % 5))}-${Math.ceil(i / 5)}`,
-      type: pick(MACHINE_TYPES, rand),
+      type,
       status,
       currentJobId: null,
       latestTelemetry: null,
