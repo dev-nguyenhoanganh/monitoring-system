@@ -423,5 +423,4 @@ const detail = computed(() => store.current);
   margin-top: 14px;
   overflow-x: auto;
 }
-
 </style>

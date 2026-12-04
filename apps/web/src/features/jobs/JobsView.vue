@@ -97,7 +97,6 @@ machinesApi
 const job = computed(() => store.current);
 const busyAction = computed(() => (job.value ? store.pending[job.value.id] : undefined));
 
-
 async function send(target: Job, action: JobAction, reasonCode?: string): Promise<boolean> {
   try {
     const updated = await store.runAction(target.id, action, reasonCode);
@@ -487,5 +486,4 @@ watch(
 .drawer-loading {
   height: 200px;
 }
-
 </style>
