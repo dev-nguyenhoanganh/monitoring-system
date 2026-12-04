@@ -1,0 +1,33 @@
+import 'element-plus/dist/index.css';
+import './styles/main.scss';
+
+import ElementPlus from 'element-plus';
+import { createPinia } from 'pinia';
+import { createApp } from 'vue';
+import App from './app/App.vue';
+import { router } from './router';
+import { bindAuth } from './services/http';
+import { useAuthStore } from './stores/auth';
+
+const app = createApp(App);
+const pinia = createPinia();
+app.use(pinia);
+app.use(router);
+app.use(ElementPlus);
+
+const auth = useAuthStore(pinia);
+bindAuth({
+  getAccessToken: () => auth.accessToken,
+  getRefreshToken: () => auth.refreshToken,
+  saveTokens: (pair) => auth.setTokens(pair),
+  onSessionExpired: () => {
+    // Nhiều request có thể cùng báo hết phiên → chỉ xử lý lần đầu.
+    if (!auth.isAuthenticated) return;
+    auth.clear();
+    const current = router.currentRoute.value;
+    if (current.meta.public) return;
+    void router.replace({ path: '/login', query: { redirect: current.fullPath, expired: '1' } });
+  },
+});
+
+app.mount('#app');
