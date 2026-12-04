@@ -62,10 +62,10 @@ Khi nhờ review, hỏi thêm: *"Cách idiomatic Vue 3 là gì? Khác React ở 
 ## 4. Lộ trình (~12 tuần, 10–12 giờ/tuần)
 
 ### Phase 0 – Workspace + Contract + Mock (3–4 ngày)
-- [ ] pnpm workspace: `apps/*`, `packages/*`, `mock-server`.
-- [ ] `packages/contracts`: `auth.ts`, `machine.ts`, `job.ts`, `andon.ts`, `ws.ts` (envelope `{type, id, ts, payload}`), `sync.ts`.
-- [ ] Mock server: seed 50 máy, 3 user (admin/supervisor/operator), REST theo SRS mục 7, WS phát telemetry.
-- [ ] ADR-0001 (monorepo), ADR-0002 (WS protocol: raw WS + JSON envelope thay vì STOMP – vì UniApp không có STOMP client sẵn).
+- [x] pnpm workspace: `apps/*`, `packages/*`, `mock-server`.
+- [x] `packages/contracts`: `auth.ts`, `machine.ts`, `job.ts`, `andon.ts`, `ws.ts` (envelope `{type, id, ts, payload}`), `sync.ts`. _(bản nháp AI viết, chờ bạn review)_
+- [x] Mock server: seed 50 máy, 3 user (admin/supervisor/operator), REST theo SRS mục 7, WS phát telemetry.
+- [x] ADR-0001 (monorepo), ADR-0002 (WS protocol: raw WS + JSON envelope thay vì STOMP – vì UniApp không có STOMP client sẵn).
 
 ### Phase 1 – Vue 3 Web nền tảng (2.5 tuần) · *Gap 1*
 - Vite + Vue 3 + TS + Pinia + Vue Router + Axios + SCSS + Vitest.

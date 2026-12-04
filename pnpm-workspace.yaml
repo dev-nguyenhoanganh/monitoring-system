@@ -1,0 +1,9 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "mock-server"
+  - "simulator/*"
+
+# esbuild (dùng bởi tsx / vite) cần chạy postinstall để tải binary cho đúng platform.
+onlyBuiltDependencies:
+  - esbuild

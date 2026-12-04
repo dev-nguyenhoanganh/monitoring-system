@@ -1,0 +1,25 @@
+{
+  "name": "@factory-pulse/mock-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mock REST + WebSocket + sync server with chaos modes (Phase 0–4)",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "dev:chaos": "tsx watch src/main.ts --chaos",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@factory-pulse/contracts": "workspace:*",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

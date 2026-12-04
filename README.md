@@ -20,6 +20,20 @@ Industrial production monitoring system — learning project.
 
 Frontend-first: phases 0–4 run against `mock-server` only. Docker infrastructure is needed from Phase 5.
 
+## Quick start (Phase 0)
+
+Requires Node 22 (`.nvmrc`) and pnpm 10 (`corepack enable`).
+
+```powershell
+pnpm install
+pnpm mock          # mock server at http://localhost:4000 (see mock-server/README.md)
+pnpm mock:chaos    # same, with chaos mode and 60s access tokens
+pnpm typecheck
+pnpm test
+```
+
+Architecture decisions: [docs/architecture/adr](docs/architecture/adr).
+
 ## Backend infrastructure (Phase 5)
 
 ```powershell
