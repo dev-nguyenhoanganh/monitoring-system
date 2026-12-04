@@ -5,6 +5,28 @@ export type JobStatus = 'PENDING' | 'RUNNING' | 'PAUSED' | 'COMPLETED';
 /** Các thao tác Operator (FR-06), cũng là eventType của sync event. */
 export type JobAction = 'START' | 'PAUSE' | 'RESUME' | 'STOP';
 
+export const JOB_STATUSES: readonly JobStatus[] = ['PENDING', 'RUNNING', 'PAUSED', 'COMPLETED'];
+export const JOB_ACTIONS: readonly JobAction[] = ['START', 'PAUSE', 'RESUME', 'STOP'];
+
+/**
+ * State machine của Job (FR-06), nguồn duy nhất cho mock-server, web và (sau này) mobile:
+ *   PENDING --START--> RUNNING --PAUSE--> PAUSED --RESUME--> RUNNING --STOP--> COMPLETED
+ *   PAUSED --STOP--> COMPLETED
+ * Server vẫn kiểm tra thêm ràng buộc client không biết (ví dụ máy đã có Job RUNNING khác).
+ */
+export const JOB_TRANSITIONS: Readonly<Record<JobAction, { readonly from: readonly JobStatus[]; readonly to: JobStatus }>> = {
+  START: { from: ['PENDING'], to: 'RUNNING' },
+  PAUSE: { from: ['RUNNING'], to: 'PAUSED' },
+  RESUME: { from: ['PAUSED'], to: 'RUNNING' },
+  STOP: { from: ['RUNNING', 'PAUSED'], to: 'COMPLETED' },
+};
+
+/** Trạng thái kế tiếp khi áp `action` lên Job đang `status`; `null` nếu không hợp lệ. */
+export function nextJobStatus(status: JobStatus, action: JobAction): JobStatus | null {
+  const rule = JOB_TRANSITIONS[action];
+  return rule.from.includes(status) ? rule.to : null;
+}
+
 export interface Job {
   id: string;
   code: string;
