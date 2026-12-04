@@ -24,7 +24,7 @@ set -euo pipefail
 
 # File làm thay đổi kết quả job: code, config của tool, dependency, và chính workflow/script này
 SELF_RE='^\.github/workflows/code-quality\.yml$|^\.github/scripts/detect-changes\.sh$'
-DEPS_RE='(^|/)package\.json$|(^|/)pnpm-(lock|workspace)\.yaml$'
+DEPS_RE='(^|/)package\.json$|(^|/)pnpm-(lock|workspace)\.yaml$|^\.nvmrc$'
 ESLINT_RE='\.(js|mjs|cjs|ts|tsx|mts|cts|vue)$|(^|/)eslint\.config\.[cm]?[jt]s$|(^|/)tsconfig[^/]*\.json$'"|$DEPS_RE|$SELF_RE"
 SPELL_RE='\.(js|mjs|cjs|ts|tsx|mts|cts|vue|ya?ml)$|(^|/)\.?c?spell(\.config)?\.(json|ya?ml|[cm]?js)$'"|$DEPS_RE|$SELF_RE"
 
