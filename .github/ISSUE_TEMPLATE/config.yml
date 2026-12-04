@@ -1,0 +1,6 @@
+
+blank_issues_enabled: false
+contact_links:
+  - name: Tài liệu dự án
+    url: https://github.com/dev-nguyenhoanganh/monitoring-system/tree/main/docs
+    about: Đọc tài liệu của dự án trước khi tạo issue.
