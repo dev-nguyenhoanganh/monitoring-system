@@ -1,0 +1,46 @@
+# FactoryPulse
+
+Industrial production monitoring system — learning project.
+
+- Spec: [docs/FactoryPulse-SRS.md](docs/FactoryPulse-SRS.md)
+- Learning roadmap & gap analysis: [docs/learning/ROADMAP.md](docs/learning/ROADMAP.md)
+
+## Layout
+
+| Path | What | Phase |
+|---|---|---|
+| `packages/contracts` | Shared TS types (REST, WS, sync) | 0 |
+| `mock-server` | Node mock REST + WS + sync with chaos modes | 0 |
+| `apps/web` | Vue 3 dashboard | 1, 2, 4 |
+| `apps/mobile` | UniApp Android app | 3 |
+| `backend` | Spring Boot API + MQTT consumer + WebSocket | 5 |
+| `simulator` | MQTT device simulator, load tools | 5 |
+| `infrastructure` | Mosquitto, Nginx, Prometheus, Grafana config | 5 / 6 |
+| `docs` | ADRs, API, testing, UX notes | all |
+
+Frontend-first: phases 0–4 run against `mock-server` only. Docker infrastructure is needed from Phase 5.
+
+## Backend infrastructure (Phase 5)
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d
+docker compose ps
+```
+
+Smoke-test MQTT (two terminals):
+
+```powershell
+docker compose exec mosquitto mosquitto_sub -t "factory/#" -v
+```
+
+```powershell
+docker compose exec mosquitto mosquitto_pub -t "factory/FAC-001/machines/MCH-001/telemetry" -m '{\"eventId\":\"evt-1\",\"status\":\"RUNNING\"}'
+```
+
+| Service | Host port |
+|---|---|
+| MySQL 8.4 | 3306 |
+| Redis 7 | 6379 |
+| TimescaleDB (PG16) | 5432 |
+| Mosquitto MQTT / WS | 1883 / 9001 |
