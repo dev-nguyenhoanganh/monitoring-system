@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import type { Job, JobStatus, Machine, MachineTelemetry, MachineTimelineSegment, ProductionLine } from '@factory-pulse/contracts';
+import type {
+  Job,
+  JobStatus,
+  Machine,
+  MachineStatusChangedPayload,
+  MachineTelemetry,
+  MachineTimelineSegment,
+  ProductionLine,
+} from '@factory-pulse/contracts';
 import { ArrowLeft, Refresh } from '@element-plus/icons-vue';
 import { computed, ref, shallowRef, watch } from 'vue';
 import MachineStatusTag from '@/components/MachineStatusTag.vue';
+import { useRealtime, useRealtimeState, useResync, type ServerEventMessage } from '@/realtime';
+import { isFreshSequence } from '@/realtime/dedupe';
 import { jobsApi } from '@/services/api/jobs';
 import { machinesApi } from '@/services/api/machines';
 import { toAppError, type AppError } from '@/services/errors';
@@ -21,10 +31,17 @@ const error = ref<AppError | null>(null);
 const loadedAt = ref(Date.now());
 let requestSeq = 0;
 
+/** Số dòng telemetry tối đa giữ trên bảng (realtime chèn thêm lên đầu). */
+const MAX_TELEMETRY_ROWS = 200;
+/** Message WS đến trong lúc đang tải REST (null = không tải). */
+let pending: ServerEventMessage[] | null = null;
+
 async function load() {
   const seq = ++requestSeq;
   loading.value = true;
   error.value = null;
+  // Message WS đến trong lúc chờ REST: giữ lại, phát lại sau khi có snapshot.
+  pending ??= [];
   try {
     const [m, tl, tm] = await Promise.all([
       machinesApi.get(props.id),
@@ -48,9 +65,50 @@ async function load() {
     error.value = toAppError(err);
     if (error.value.status === 404) machine.value = null;
   } finally {
-    if (seq === requestSeq) loading.value = false;
+    if (seq === requestSeq) {
+      loading.value = false;
+      const replay = pending ?? [];
+      pending = null;
+      replay.forEach(applyMessage);
+    }
   }
 }
+
+// ---------- realtime (kênh machine:<id>) ----------
+const rt = useRealtimeState();
+
+function applyTelemetry(t: MachineTelemetry) {
+  const m = machine.value;
+  if (!m || t.machineId !== m.id) return;
+  if (!isFreshSequence('telemetry', t.sequence, m.latestTelemetry?.sequence)) return;
+  machine.value = { ...m, latestTelemetry: t, status: t.status, updatedAt: t.timestamp };
+  telemetry.value = [t, ...telemetry.value].slice(0, MAX_TELEMETRY_ROWS);
+  loadedAt.value = Date.now();
+}
+
+function applyStatus(p: MachineStatusChangedPayload) {
+  const m = machine.value;
+  if (!m || p.machineId !== m.id) return;
+  if (!isFreshSequence('status', p.sequence, m.latestTelemetry?.sequence)) return;
+  machine.value = { ...m, status: p.status, updatedAt: p.changedAt };
+  // Đóng đoạn đang mở và mở đoạn mới trên timeline.
+  const segments = timeline.value.map((s) => (s.to === null ? { ...s, to: p.changedAt } : s));
+  timeline.value = [...segments, { status: p.status, from: p.changedAt, to: null }];
+}
+
+function applyMessage(msg: ServerEventMessage) {
+  if (pending) {
+    pending.push(msg);
+    return;
+  }
+  if (msg.type === 'MACHINE_TELEMETRY_UPDATED') applyTelemetry(msg.payload);
+  else if (msg.type === 'MACHINE_STATUS_CHANGED') applyStatus(msg.payload);
+  else if (msg.type === 'JOB_STATUS_CHANGED' && msg.payload.id === job.value?.id) job.value = msg.payload;
+}
+
+useRealtime(() => `machine:${props.id}` as const, applyMessage);
+// Reconnect: có thể đã lỡ message → lấy lại snapshot REST.
+useResync(() => void load());
 
 watch(() => props.id, load, { immediate: true });
 
@@ -135,7 +193,13 @@ const jobProgress = computed(() =>
               size="large"
             />
           </div>
-          <p>Cập nhật lúc <span class="num">{{ formatTime(new Date(loadedAt).toISOString()) }}</span></p>
+          <p>
+            Cập nhật lúc <span class="num">{{ formatTime(new Date(loadedAt).toISOString()) }}</span>
+            <span
+              v-if="rt.status === 'open'"
+              class="live"
+            >· realtime</span>
+          </p>
         </div>
         <el-button
           :icon="Refresh"
@@ -253,7 +317,7 @@ const jobProgress = computed(() =>
       </div>
 
       <section class="panel box">
-        <h2>Telemetry gần nhất <span class="muted count">({{ telemetry.length }} bản tin)</span></h2>
+        <h2>Telemetry gần nhất <span class="muted count">({{ telemetry.length }} bản tin, tối đa {{ MAX_TELEMETRY_ROWS }})</span></h2>
         <el-table
           :data="telemetry"
           row-key="eventId"
@@ -438,6 +502,12 @@ const jobProgress = computed(() =>
 
 .strong {
   font-weight: 650;
+}
+
+.live {
+  margin-left: 4px;
+  color: #1f9d55;
+  font-weight: 600;
 }
 
 .job {

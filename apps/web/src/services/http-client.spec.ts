@@ -69,6 +69,26 @@ describe('http client – single-flight refresh', () => {
     expect(seen).toEqual(['Bearer access-0', undefined]);
   });
 
+  it('refreshAccessToken() (WebSocket 4402) dùng chung single-flight và lưu token mới', async () => {
+    let refreshCalls = 0;
+    const http = createHttpClient({
+      baseURL: '/api/v1',
+      auth: bridge,
+      adapter: fakeAdapter(async (c) => {
+        if (c.url === '/auth/refresh') {
+          refreshCalls++;
+          await new Promise((r) => setTimeout(r, 5));
+          return { status: 200, data: pair(1) };
+        }
+        return { status: 200, data: {} };
+      }),
+    });
+    const tokens = await Promise.all([http.refreshAccessToken(), http.refreshAccessToken()]);
+    expect(tokens).toEqual(['access-1', 'access-1']);
+    expect(refreshCalls).toBe(1);
+    expect(bridge.access).toBe('access-1');
+  });
+
   it('3 request cùng bị 401 TOKEN_EXPIRED → chỉ 1 lần refresh, cả 3 được retry với token mới', async () => {
     let refreshCalls = 0;
     const dataCalls: string[] = [];

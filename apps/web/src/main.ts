@@ -5,8 +5,9 @@ import ElementPlus from 'element-plus';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './app/App.vue';
+import { installRealtime } from './realtime';
 import { router } from './router';
-import { bindAuth } from './services/http';
+import { bindAuth, http } from './services/http';
 import { useAuthStore } from './stores/auth';
 
 const app = createApp(App);
@@ -28,6 +29,14 @@ bindAuth({
     if (current.meta.public) return;
     void router.replace({ path: '/login', query: { redirect: current.fullPath, expired: '1' } });
   },
+});
+
+// Một WebSocket cho cả app: mở khi đăng nhập, đóng khi đăng xuất/hết phiên.
+// Server đóng 4402 (token hết hạn) → refresh token qua http client (single-flight), rồi reconnect với token mới.
+installRealtime({
+  getAccessToken: () => auth.accessToken,
+  refresh: () => http.refreshAccessToken(),
+  isAuthenticated: () => auth.isAuthenticated,
 });
 
 app.mount('#app');
