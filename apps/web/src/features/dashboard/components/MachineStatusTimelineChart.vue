@@ -18,6 +18,10 @@ const props = defineProps<{
 }>();
 
 const ROW_PX = 12;
+
+/** Tooltip của ECharts nhận HTML, nên escape chuỗi đến từ API trước khi nối vào. */
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 const height = computed(() => `${Math.max(160, props.rows.length * ROW_PX + 70)}px`);
 
 /**
@@ -56,7 +60,7 @@ const option = computed<EChartsCoreOption>(() => {
         if (p.seriesIndex !== legendSeries.length) return '';
         const [row, start, end, status] = p.value;
         const fmt = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        return `<b>${codes[row] ?? ''}</b> · ${MACHINE_STATUS_META[status].label}<br/>${fmt(start)} – ${fmt(end)} (${formatDuration(end - start)})`;
+        return `<b>${escapeHtml(codes[row] ?? '')}</b> · ${MACHINE_STATUS_META[status].label}<br/>${fmt(start)} – ${fmt(end)} (${formatDuration(end - start)})`;
       },
     },
     xAxis: { ...axisTime(), min, max: props.nowMs, splitLine: { show: true, lineStyle: { color: CHART_INK.grid } } },

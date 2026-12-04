@@ -117,16 +117,23 @@ export function parseInterval(value: string | null, fallbackMs: number): number 
 }
 
 /** Cắt các đoạn timeline theo [fromMs, toMs]; đoạn đang mở (`to: null`) giữ nguyên `null`. */
-export function clipTimeline(segments: readonly MachineTimelineSegment[], fromMs: number, toMs: number): MachineTimelineSegment[] {
+export function clipTimeline(
+  segments: readonly MachineTimelineSegment[],
+  fromMs: number,
+  toMs: number,
+  nowMs: number = Date.now(),
+): MachineTimelineSegment[] {
   const out: MachineTimelineSegment[] = [];
   for (const seg of segments) {
     const start = Date.parse(seg.from);
     const end = seg.to ? Date.parse(seg.to) : Number.POSITIVE_INFINITY;
-    if (end <= fromMs || start >= toMs) continue;
+    if (fromMs >= toMs || end <= fromMs || start >= toMs) continue;
+    // Đoạn đang mở chỉ giữ `to: null` khi khoảng chọn kéo tới hiện tại; nếu `toMs` ở quá khứ thì cắt tại `toMs`.
+    const stillOpen = seg.to === null && toMs >= nowMs;
     out.push({
       status: seg.status,
       from: new Date(Math.max(start, fromMs)).toISOString(),
-      to: seg.to === null ? null : new Date(Math.min(end, toMs)).toISOString(),
+      to: stillOpen ? null : new Date(Math.min(end, toMs)).toISOString(),
     });
   }
   return out;
