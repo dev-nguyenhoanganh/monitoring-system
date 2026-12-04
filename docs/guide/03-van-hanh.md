@@ -31,10 +31,16 @@ curl -X POST http://localhost:4000/__chaos/off  # tắt
 curl -X POST http://localhost:4000/__ws/drop-all  # ngắt mọi WebSocket ngay
 ```
 
-Đổi từng tham số (ví dụ trên PowerShell):
+Đổi từng tham số:
 
 ```powershell
+# Windows PowerShell 5.1 (curl.exe): phải escape dấu " trong JSON
 curl -X PATCH http://localhost:4000/__chaos -H "Content-Type: application/json" -d '{\"enabled\":true,\"ws\":{\"disconnectMode\":\"silent\",\"disconnectEverySec\":20}}'
+```
+
+```bash
+# bash/zsh, PowerShell 7.3+
+curl -X PATCH http://localhost:4000/__chaos -H "Content-Type: application/json" -d '{"enabled":true,"ws":{"disconnectMode":"silent","disconnectEverySec":20}}'
 ```
 
 | Tham số | Mặc định khi bật | App phải phản ứng thế nào | Cách quan sát |
