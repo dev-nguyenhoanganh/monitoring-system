@@ -437,7 +437,7 @@ const subtitle = computed(() =>
   }
 
   :deep(th.el-table__cell) {
-    background: #f7f9fb;
+    background: rgb(255 255 255 / 45%);
     color: $text-muted;
     font-weight: 600;
     font-size: 12px;
@@ -471,11 +471,31 @@ const subtitle = computed(() =>
   text-align: left;
   color: inherit;
   cursor: pointer;
-  transition: box-shadow 0.12s, transform 0.12s;
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease,
+    background-color 0.15s ease;
 
+  // Card bấm được: nhấc 2px và sáng hơn khi hover (taste-skill: "a linked card lifts 2px").
   &:hover {
-    box-shadow: 0 4px 14px rgba(22, 32, 44, 0.08);
-    transform: translateY(-1px);
+    background-color: rgb(255 255 255 / 82%);
+    box-shadow:
+      $glass-specular,
+      0 14px 30px -12px rgb(16 24 40 / 24%);
+    transform: translateY(-2px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
   }
 }
 
@@ -500,7 +520,7 @@ const subtitle = computed(() =>
   gap: 8px;
   margin: 10px 0 0;
   padding-top: 10px;
-  border-top: 1px solid $border;
+  border-top: 1px solid rgb(28 39 51 / 10%);
 
   dt {
     font-size: 11px;

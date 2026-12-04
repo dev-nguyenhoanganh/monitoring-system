@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { createGradientRenderer, type GradientRenderer } from './gradient-renderer';
+import { useBackgroundMotion } from './motion';
+import { BACKGROUND_PALETTE } from './palette';
+
+/**
+ * Nền gradient động phủ toàn màn hình, nằm sau mọi nội dung (z-index -1, không nhận click).
+ *
+ * Chi phí được giữ thấp vì nền này chạy suốt phiên làm việc của dashboard:
+ * - Render ở 1/2 độ phân giải CSS (gradient mềm, phóng to không thấy khác), tối đa 30 FPS.
+ * - Dừng hẳn vòng lặp khi tạm dừng, khi tab bị ẩn, hoặc khi hệ điều hành bật giảm chuyển động.
+ * - Đứng yên thì vẫn giữ khung hình cuối (không màn hình trống).
+ * - Không có WebGL / mất context → ẩn canvas, nền CSS tĩnh của <html> hiện ra (main.scss).
+ */
+
+const RENDER_SCALE = 0.5;
+const FRAME_INTERVAL_MS = 1000 / 30;
+// Khung hình đầu tiên ở thời điểm "đẹp" thay vì t=0, để nền tĩnh cũng có đủ các mảng màu.
+const START_TIME_SEC = 12;
+
+const canvas = ref<HTMLCanvasElement>();
+const failed = ref(false);
+const { animating } = useBackgroundMotion();
+
+let renderer: GradientRenderer | null = null;
+let rafId = 0;
+let elapsedSec = START_TIME_SEC;
+let lastTs = 0;
+let lastFrameTs = 0;
+
+function draw() {
+  renderer?.draw(elapsedSec);
+}
+
+function frame(ts: number) {
+  rafId = requestAnimationFrame(frame);
+  if (ts - lastFrameTs < FRAME_INTERVAL_MS) return;
+  // Chỉ cộng thời gian lúc đang chạy → tạm dừng rồi chạy tiếp không bị "nhảy cóc".
+  elapsedSec += Math.min(ts - lastTs, 100) / 1000;
+  lastTs = ts;
+  lastFrameTs = ts;
+  draw();
+}
+
+function start() {
+  if (rafId || !renderer || document.hidden) return;
+  lastTs = performance.now();
+  lastFrameTs = 0;
+  rafId = requestAnimationFrame(frame);
+}
+
+function stop() {
+  if (!rafId) return;
+  cancelAnimationFrame(rafId);
+  rafId = 0;
+}
+
+function sync() {
+  if (animating.value && !document.hidden) start();
+  else stop();
+}
+
+function resize() {
+  if (!renderer) return;
+  renderer.resize(window.innerWidth, window.innerHeight, RENDER_SCALE);
+  // Đổi kích thước canvas sẽ xóa buffer → vẽ lại ngay, kể cả khi đang đứng yên.
+  draw();
+}
+
+function onContextLost(e: Event) {
+  e.preventDefault();
+  stop();
+  renderer = null;
+  failed.value = true;
+}
+
+onMounted(() => {
+  if (!canvas.value) return;
+  renderer = createGradientRenderer(canvas.value, BACKGROUND_PALETTE);
+  if (!renderer) {
+    failed.value = true;
+    return;
+  }
+  canvas.value.addEventListener('webglcontextlost', onContextLost);
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', sync);
+  resize();
+  sync();
+});
+
+watch(animating, sync);
+
+onBeforeUnmount(() => {
+  stop();
+  window.removeEventListener('resize', resize);
+  document.removeEventListener('visibilitychange', sync);
+  canvas.value?.removeEventListener('webglcontextlost', onContextLost);
+  renderer?.destroy();
+  renderer = null;
+});
+</script>
+
+<template>
+  <canvas
+    v-show="!failed"
+    ref="canvas"
+    class="shader-bg"
+    aria-hidden="true"
+    data-testid="shader-background"
+  />
+</template>
+
+<style scoped>
+.shader-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  pointer-events: none;
+}
+</style>
