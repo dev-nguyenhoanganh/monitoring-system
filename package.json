@@ -7,12 +7,16 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @factory-pulse/mock-server --filter @factory-pulse/web dev",
+    "dev:chaos": "pnpm --parallel --filter @factory-pulse/mock-server --filter @factory-pulse/web dev:chaos",
+    "web": "pnpm --filter @factory-pulse/web dev",
     "mock": "pnpm --filter @factory-pulse/mock-server dev",
     "mock:chaos": "pnpm --filter @factory-pulse/mock-server dev:chaos",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",
-    "spell": "cspell --no-progress --dot --gitignore \"**/*.{js,mjs,cjs,ts,tsx,vue,yml,yaml}\""
+    "spell": "cspell --no-progress --dot --gitignore \"**/*.{js,mjs,cjs,ts,tsx,vue,yml,yaml}\"",
+    "build": "pnpm -r --if-present build"
   },
   "devDependencies": {
     "@cspell/dict-vi-vn": "^3.0.7",

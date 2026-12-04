@@ -1,0 +1,301 @@
+<script setup lang="ts">
+import { ArrowDown, Expand, Fold, SwitchButton } from '@element-plus/icons-vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { appRoutes } from '@/router';
+import { ROLE_LABELS } from '@/router/access';
+import { useAuthStore } from '@/stores/auth';
+import { readJson, writeJson } from '@/utils/storage';
+import { buildMenu } from './menu';
+
+const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
+
+const menu = computed(() => buildMenu(appRoutes, auth.roles));
+// /machines/MCH-001 vẫn sáng mục "Máy móc".
+const activeMenu = computed(() => menu.value.find((m) => route.path === m.path || route.path.startsWith(`${m.path}/`))?.path ?? '');
+
+const COLLAPSE_KEY = 'fp.sidebarCollapsed';
+const narrowQuery = window.matchMedia('(max-width: 900px)');
+const collapsed = ref(narrowQuery.matches || readJson<boolean>(COLLAPSE_KEY) === true);
+function toggle() {
+  collapsed.value = !collapsed.value;
+  if (!narrowQuery.matches) writeJson(COLLAPSE_KEY, collapsed.value);
+}
+const onNarrowChange = (e: MediaQueryListEvent) => {
+  collapsed.value = e.matches || readJson<boolean>(COLLAPSE_KEY) === true;
+};
+onMounted(() => narrowQuery.addEventListener('change', onNarrowChange));
+onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange));
+
+const roleTagType = computed(() => (auth.primaryRole === 'OPERATOR' ? 'success' : auth.primaryRole === 'ADMIN' ? 'danger' : 'warning'));
+
+const loggingOut = ref(false);
+async function logout() {
+  loggingOut.value = true;
+  await auth.logout();
+  loggingOut.value = false;
+  await router.replace('/login');
+}
+</script>
+
+<template>
+  <el-container class="shell">
+    <el-header
+      class="app-header"
+      height="56px"
+    >
+      <div class="brand">
+        <button
+          class="icon-btn"
+          type="button"
+          :aria-label="collapsed ? 'Mở rộng menu' : 'Thu gọn menu'"
+          @click="toggle"
+        >
+          <el-icon :size="18">
+            <Expand v-if="collapsed" /><Fold v-else />
+          </el-icon>
+        </button>
+        <router-link
+          to="/"
+          class="logo"
+        >
+          <svg
+            viewBox="0 0 32 32"
+            width="26"
+            height="26"
+            aria-hidden="true"
+          >
+            <rect
+              width="32"
+              height="32"
+              rx="6"
+              fill="#223246"
+            />
+            <path
+              d="M4 18h6l3-8 5 14 3-6h7"
+              fill="none"
+              stroke="#f5a524"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>FactoryPulse</span>
+        </router-link>
+      </div>
+
+      <el-dropdown
+        trigger="click"
+        @command="(c: string) => c === 'logout' && logout()"
+      >
+        <button
+          class="user"
+          type="button"
+        >
+          <span class="avatar">{{ auth.user?.displayName.charAt(0) ?? '?' }}</span>
+          <span class="user-text">
+            <span class="name">{{ auth.user?.displayName }}</span>
+            <span class="username">@{{ auth.user?.username }}</span>
+          </span>
+          <el-tag
+            v-if="auth.primaryRole"
+            :type="roleTagType"
+            size="small"
+            effect="dark"
+            disable-transitions
+            round
+          >
+            {{ ROLE_LABELS[auth.primaryRole] }}
+          </el-tag>
+          <el-icon><ArrowDown /></el-icon>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item
+              command="logout"
+              :icon="SwitchButton"
+              :disabled="loggingOut"
+            >
+              Đăng xuất
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+    </el-header>
+
+    <el-container class="body">
+      <el-aside
+        :width="collapsed ? '64px' : '216px'"
+        class="aside"
+      >
+        <el-menu
+          :default-active="activeMenu"
+          :collapse="collapsed"
+          :collapse-transition="false"
+          router
+          class="menu"
+        >
+          <el-menu-item
+            v-for="item in menu"
+            :key="item.path"
+            :index="item.path"
+          >
+            <el-icon><component :is="item.icon" /></el-icon>
+            <template #title>
+              {{ item.label }}
+            </template>
+          </el-menu-item>
+        </el-menu>
+      </el-aside>
+      <el-main class="main">
+        <router-view />
+      </el-main>
+    </el-container>
+  </el-container>
+</template>
+
+<style scoped lang="scss">
+@use '@/styles/tokens' as *;
+
+.shell {
+  height: 100%;
+  flex-direction: column;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 0 10px;
+  background: $sidebar-bg;
+  color: #fff;
+  border-bottom: 2px solid $accent;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: $sidebar-text;
+  cursor: pointer;
+
+  &:hover {
+    background: $sidebar-bg-hover;
+    color: #fff;
+  }
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+
+  &:hover {
+    background: $sidebar-bg-hover;
+  }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #2c3e55;
+  color: $accent;
+  font-weight: 700;
+}
+
+.user :deep(.el-tag) {
+  flex-shrink: 0;
+}
+
+.user-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+
+  .name {
+    font-weight: 600;
+  }
+
+  .username {
+    font-size: 12px;
+    color: $sidebar-text;
+  }
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+}
+
+.body {
+  min-height: 0;
+}
+
+.aside {
+  background: $surface;
+  border-right: 1px solid $border;
+  transition: width 0.15s ease;
+  overflow-x: hidden;
+}
+
+.menu {
+  border-right: 0;
+  padding-top: 8px;
+
+  :deep(.el-menu-item) {
+    height: 44px;
+    margin: 2px 8px;
+    border-radius: 6px;
+    font-weight: 500;
+  }
+
+  &.el-menu--collapse :deep(.el-menu-item) {
+    margin: 2px 6px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  :deep(.el-menu-item.is-active) {
+    background: var(--el-color-primary-light-9);
+    font-weight: 650;
+  }
+}
+
+.main {
+  padding: 0;
+  overflow: auto;
+}
+</style>

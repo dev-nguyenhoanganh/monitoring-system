@@ -1,0 +1,35 @@
+{
+  "name": "@factory-pulse/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FactoryPulse web dashboard (Vue 3 + Vite + TypeScript)",
+  "scripts": {
+    "dev": "vite",
+    "dev:chaos": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "@factory-pulse/contracts": "workspace:*",
+    "axios": "^1.22.0",
+    "element-plus": "^2.14.9",
+    "pinia": "^3.0.4",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^31.0.1",
+    "sass-embedded": "^1.108.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  }
+}
