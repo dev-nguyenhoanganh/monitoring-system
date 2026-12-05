@@ -30,7 +30,11 @@ export const useAndonStore = defineStore('andon', () => {
     (alert) => notify(alert),
   );
 
+  /** Đang mở tab Cảnh báo: cảnh báo mới đã nằm trước mắt người dùng nên không tính là chưa xem. */
+  let viewing = false;
+
   function sync(): void {
+    if (viewing) feed.markAllSeen();
     const snap = feed.snapshot();
     alerts.value = snap.alerts;
     unseen.value = snap.unseen;
@@ -57,19 +61,20 @@ export const useAndonStore = defineStore('andon', () => {
   }
 
   /**
-   * Đã có snapshot đầu tiên của phiên chưa. Từ snapshot thứ hai (resync sau reconnect), cảnh báo OPEN mới
-   * là cảnh báo lỡ lúc mất kết nối → báo như sự kiện realtime. Snapshot đầu chỉ bật badge, không báo dồn.
+   * Đã có snapshot đầu tiên của phiên chưa. Snapshot sau reconnect (resync, trừ lần đầu) có cảnh báo OPEN mới
+   * là cảnh báo lỡ lúc mất kết nối → báo như sự kiện realtime. Snapshot đầu, mở tab hay kéo để tải lại
+   * chỉ bật badge, không rung / banner.
    */
   let loadedOnce = false;
 
-  async function refresh(): Promise<void> {
+  async function refresh(options: { fromResync?: boolean } = {}): Promise<void> {
     error.value = '';
     const gen = generation;
     try {
       const page = await api.andon.list({ size: 100 });
       // Đã đăng xuất (hoặc đăng nhập lại) trong lúc chờ → bỏ kết quả của phiên cũ.
       if (!started || gen !== generation) return;
-      feed.load(page.items, { notify: loadedOnce });
+      feed.load(page.items, { notify: Boolean(options.fromResync) && loadedOnce });
       loadedOnce = true;
       sync();
     } catch (e) {
@@ -97,7 +102,7 @@ export const useAndonStore = defineStore('andon', () => {
         });
       }
       // Sau mỗi lần (re)connect: lấy lại snapshot, bù những gì lỡ trong lúc mất kết nối.
-      realtime.onResync(() => void refresh());
+      realtime.onResync(() => void refresh({ fromResync: true }));
       realtime.onState((s) => (connection.value = { ...s }));
     }
     // Kênh factory: server đã lọc theo máy Operator được giao.
@@ -147,5 +152,10 @@ export const useAndonStore = defineStore('andon', () => {
     },
   );
 
-  return { alerts, unseen, banner, connection, error, start, stop, refresh, markAllSeen, dismissBanner, updateBadge };
+  function setViewing(value: boolean): void {
+    viewing = value;
+    if (value) markAllSeen();
+  }
+
+  return { alerts, unseen, banner, connection, error, start, stop, refresh, markAllSeen, setViewing, dismissBanner, updateBadge };
 });

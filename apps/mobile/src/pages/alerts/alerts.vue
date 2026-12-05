@@ -55,7 +55,7 @@
 
 <script setup lang="ts">
 import type { RealtimeStatus } from '@factory-pulse/realtime';
-import { onPullDownRefresh, onShow } from '@dcloudio/uni-app';
+import { onHide, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app';
 import { ref } from 'vue';
 import AlertBanner from '@/components/AlertBanner.vue';
 import { ALERT_STATUS_LABEL, SEVERITY_META } from '@/features/andon/alerts';
@@ -77,9 +77,12 @@ const seenOnOpen = ref<string[]>([]);
 onShow(() => {
   if (!requireSession()) return;
   seenOnOpen.value = [...andon.unseen];
-  andon.markAllSeen();
+  andon.setViewing(true);
   void andon.refresh();
 });
+
+onHide(() => andon.setViewing(false));
+onUnload(() => andon.setViewing(false));
 
 onPullDownRefresh(async () => {
   await andon.refresh();

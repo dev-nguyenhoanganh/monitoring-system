@@ -226,6 +226,51 @@ describe('SyncEngine.syncNow', () => {
     expect((await store.listQueue())[0]!.sequence).toBe(5);
   });
 
+  it('resumeOnline (có mạng lại) gửi ngay event lỗi mạng, không đợi hết backoff; lỗi dữ liệu vẫn chờ', async () => {
+    let down = true;
+    const { store, engine } = setup((req) => {
+      if (down) throw new AppError({ code: 'INTERNAL_ERROR', message: 'offline', status: 0 });
+      return {
+        serverTime: 'x',
+        results: req.events.map((e): SyncEventResult =>
+          e.jobId === 'J2' ? { eventId: e.eventId, status: 'FAILED', reason: 'bad', retryable: false } : { eventId: e.eventId, status: 'SYNCED', duplicate: false },
+        ),
+      };
+    });
+    await store.saveJobs([job('J1'), job('J2', 'PENDING', 'MCH-002')]);
+    await engine.enqueue('J1', 'START');
+    await engine.syncNow();
+    expect((await store.listQueue())[0]).toMatchObject({ syncStatus: 'FAILED', retryable: true });
+
+    down = false;
+    expect(await engine.syncNow()).toMatchObject({ sent: 0 }); // chưa tới giờ retry
+    expect(await engine.resumeOnline()).toMatchObject({ sent: 1, synced: 1 });
+
+    await engine.enqueue('J2', 'START');
+    await engine.syncNow();
+    expect(await engine.resumeOnline()).toMatchObject({ sent: 0 }); // FAILED không retryable chờ người dùng
+  });
+
+  it('lỗi đọc outbox khi hẹn retry không thành unhandled rejection', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { store, engine } = setup(() => {
+      throw new AppError({ code: 'INTERNAL_ERROR', message: 'offline', status: 0 });
+    });
+    await store.saveJobs([job('J1')]);
+    await engine.enqueue('J1', 'START');
+    const original = store.listQueue.bind(store);
+    let calls = 0;
+    vi.spyOn(store, 'listQueue').mockImplementation(async () => {
+      // Lượt đọc sau khi gửi lỗi (để hẹn retry) hỏng.
+      if (++calls > 2) throw new Error('disk');
+      return original();
+    });
+    await engine.syncNow();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(warn).toHaveBeenCalledWith('[sync] cannot schedule retry', expect.any(Error));
+    warn.mockRestore();
+  });
+
   it('retryFailed đưa FAILED về PENDING và gửi lại', async () => {
     let fail = true;
     const { store, engine } = setup((req) =>
