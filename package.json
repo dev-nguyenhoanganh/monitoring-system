@@ -10,6 +10,8 @@
     "dev": "pnpm --parallel --filter @factory-pulse/mock-server --filter @factory-pulse/web dev",
     "dev:chaos": "pnpm --parallel --filter @factory-pulse/mock-server --filter @factory-pulse/web dev:chaos",
     "web": "pnpm --filter @factory-pulse/web dev",
+    "mobile": "pnpm --filter @factory-pulse/mobile dev",
+    "mobile:demo": "pnpm --filter @factory-pulse/mobile dev:demo",
     "mock": "pnpm --filter @factory-pulse/mock-server dev",
     "mock:chaos": "pnpm --filter @factory-pulse/mock-server dev:chaos",
     "typecheck": "pnpm -r --if-present typecheck",

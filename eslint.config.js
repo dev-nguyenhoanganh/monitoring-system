@@ -28,4 +28,16 @@ export default defineConfig(
       parserOptions: { parser: tseslint.parser },
     },
   },
+  {
+    // Global runtime của UniApp (App/H5): `uni.*` API và `plus.*` (chỉ trên App).
+    files: ['apps/mobile/**/*.{ts,vue}'],
+    languageOptions: {
+      globals: { uni: 'readonly', plus: 'readonly', UniApp: 'readonly' },
+    },
+  },
+  {
+    // UniApp bắt buộc trang nằm ở `pages/<tên>/<tên>.vue` (pages.json), tên một từ là quy ước của framework.
+    files: ['apps/mobile/src/pages/**/*.vue'],
+    rules: { 'vue/multi-word-component-names': 'off' },
+  },
 );
