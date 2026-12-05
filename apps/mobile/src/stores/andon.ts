@@ -122,6 +122,7 @@ export const useAndonStore = defineStore('andon', () => {
 
   function stop(): void {
     started = false;
+    viewing = false;
     generation++;
     banner.value = null;
     if (bannerTimer) clearTimeout(bannerTimer);
