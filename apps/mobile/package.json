@@ -1,0 +1,37 @@
+{
+  "name": "@factory-pulse/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FactoryPulse operator app (UniApp + Vue 3 + TypeScript)",
+  "scripts": {
+    "dev": "uni",
+    "dev:demo": "uni --mode demo",
+    "build": "uni build",
+    "build:demo": "uni build --mode demo",
+    "dev:app": "uni -p app",
+    "build:app": "uni build -p app",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030420261029002",
+    "@dcloudio/uni-app-plus": "3.0.0-5030420261029002",
+    "@dcloudio/uni-components": "3.0.0-5030420261029002",
+    "@dcloudio/uni-h5": "3.0.0-5030420261029002",
+    "@factory-pulse/contracts": "workspace:*",
+    "pinia": "2.1.7",
+    "vue": "3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "3.4.31",
+    "@dcloudio/uni-cli-shared": "3.0.0-5030420261029002",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030420261029002",
+    "@factory-pulse/mock-server": "workspace:*",
+    "sass": "1.77.8",
+    "typescript": "^5.9.3",
+    "vite": "5.2.8",
+    "vitest": "^3.2.4",
+    "vue-tsc": "^2.2.12",
+    "@types/node": "^22.19.1"
+  }
+}

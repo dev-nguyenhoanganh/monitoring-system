@@ -1,0 +1,29 @@
+{
+  "name": "FactoryPulse",
+  "appid": "",
+  "description": "FactoryPulse – app Operator (UniApp)",
+  "versionName": "0.1.0",
+  "versionCode": "1",
+  "transformPx": false,
+  "vueVersion": "3",
+  "locale": "vi",
+  "app-plus": {
+    "usingComponents": true,
+    "screenOrientation": ["portrait-primary", "landscape-primary"],
+    "modules": { "Barcode": {} },
+    "distribute": {
+      "android": {
+        "permissions": [
+          "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+          "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+          "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+          "<uses-permission android:name=\"android.permission.INTERNET\"/>"
+        ]
+      }
+    }
+  },
+  "h5": {
+    "title": "FactoryPulse Operator",
+    "router": { "mode": "hash", "base": "./" }
+  }
+}
