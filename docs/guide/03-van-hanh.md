@@ -96,11 +96,13 @@ Bản demo là build tĩnh của `apps/web` ở chế độ demo (`pnpm build:de
 | Dữ liệu | Giả lập, sinh lại mỗi lần tải trang; thao tác (Start Job, xác nhận Andon…) không được lưu |
 | Đăng nhập | Bấm tài khoản demo `admin` / `supervisor` / `operator` (mật khẩu `password`) |
 | Địa chỉ trang | Dùng hash, ví dụ `#/dashboard`, để reload không bị 404 trên host tĩnh |
-| Không có | Chaos mode, offline sync |
+| Không có | Chaos mode; offline sync chỉ có trên bản demo mobile (giả lập mất mạng) |
 
 **Deploy:** workflow `.github/workflows/deploy-pages.yml` tự chạy khi có commit vào `main`. Muốn deploy lại bằng tay: GitHub → Actions → "Deploy demo to GitHub Pages" → Run workflow. Cài đặt cần có (một lần): Settings → Pages → Source = **GitHub Actions**. Nếu để "Deploy from a branch", trang chỉ hiện mã nguồn thay vì app.
 
 **Chạy thử bản demo ở máy:** `pnpm --filter web dev:demo`.
+
+**App mobile:** cùng workflow build thêm app Operator (`pnpm build:demo:mobile`, `VITE_BASE=/<repo>/mobile/`) và đặt vào thư mục `mobile/` của site: https://dev-nguyenhoanganh.github.io/monitoring-system/mobile/. Bản demo mobile có thêm công tắc **Giả lập mất mạng** (tab Tài khoản) để thử offline sync. Chạy thử ở máy: `pnpm mobile:demo`.
 
 ## Xử lý sự cố
 
