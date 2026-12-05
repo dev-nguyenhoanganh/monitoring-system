@@ -64,10 +64,11 @@ export const useAndonStore = defineStore('andon', () => {
 
   async function refresh(): Promise<void> {
     error.value = '';
+    const gen = generation;
     try {
       const page = await api.andon.list({ size: 100 });
-      // Đã đăng xuất trong lúc chờ → bỏ kết quả (không đổ cảnh báo của phiên cũ vào store).
-      if (!started) return;
+      // Đã đăng xuất (hoặc đăng nhập lại) trong lúc chờ → bỏ kết quả của phiên cũ.
+      if (!started || gen !== generation) return;
       feed.load(page.items, { notify: loadedOnce });
       loadedOnce = true;
       sync();
@@ -77,12 +78,15 @@ export const useAndonStore = defineStore('andon', () => {
   }
 
   let started = false;
+  /** Tăng mỗi lần start/stop: một start() cũ đang await biết mình đã bị thay thế (đăng xuất rồi đăng nhập lại). */
+  let generation = 0;
   let wired = false;
   let unsubscribe: Array<() => void> = [];
 
   async function start(): Promise<void> {
     if (started || !session.isLoggedIn) return;
     started = true;
+    const gen = ++generation;
     if (!wired) {
       // Handler gắn một lần cho cả vòng đời app; client là singleton.
       wired = true;
@@ -98,17 +102,25 @@ export const useAndonStore = defineStore('andon', () => {
     }
     // Kênh factory: server đã lọc theo máy Operator được giao.
     unsubscribe = (session.user?.factoryIds ?? []).map((id) => realtime.subscribe(`factory:${id}`));
-    await startRealtime(() => session.tokens?.accessToken ?? null);
-    // stop() (đăng xuất) có thể chạy trong lúc chờ import demo / connect: hoàn tác thay vì tiếp tục.
-    if (!started) {
-      stopRealtime();
+    try {
+      await startRealtime(() => session.tokens?.accessToken ?? null);
+    } catch (e) {
+      // Ví dụ import bản demo lỗi: cho phép start() lần sau thử lại.
+      if (gen === generation) stop();
+      error.value = e instanceof Error ? e.message : String(e);
       return;
     }
+    // stop() (đăng xuất) có thể chạy trong lúc chờ: lần start này đã bị thay thế, start mới tự lo phần còn lại.
+    if (gen !== generation) return;
     await refresh();
   }
 
   function stop(): void {
     started = false;
+    generation++;
+    banner.value = null;
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = null;
     unsubscribe.forEach((fn) => fn());
     unsubscribe = [];
     stopRealtime();
