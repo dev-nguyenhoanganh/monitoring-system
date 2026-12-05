@@ -1,0 +1,14 @@
+// Biến SCSS dùng chung, UniApp tự inject file này vào mọi <style lang="scss">.
+$fp-navy: #0f1b2d;
+$fp-blue: #0b63ce;
+$fp-bg: #eef1f5;
+$fp-card: #ffffff;
+$fp-text: #13202f;
+$fp-muted: #5b6b7f;
+$fp-border: #d6dde6;
+$fp-success: #127a3c;
+$fp-warning: #a85b00;
+$fp-danger: #c0262d;
+$fp-done: #44546a;
+// Vùng chạm tối thiểu cho tay đeo găng (ROADMAP bài UX 3): ~56px.
+$fp-touch: 112rpx;

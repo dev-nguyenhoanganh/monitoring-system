@@ -1,0 +1,29 @@
+{
+  "pages": [
+    { "path": "pages/login/login", "style": { "navigationStyle": "custom" } },
+    { "path": "pages/jobs/jobs", "style": { "navigationBarTitleText": "Job của tôi", "enablePullDownRefresh": true } },
+    { "path": "pages/scan/scan", "style": { "navigationBarTitleText": "Quét mã" } },
+    { "path": "pages/account/account", "style": { "navigationBarTitleText": "Tài khoản" } },
+    { "path": "pages/job-detail/job-detail", "style": { "navigationBarTitleText": "Chi tiết Job", "enablePullDownRefresh": true } },
+    { "path": "pages/machine/machine", "style": { "navigationBarTitleText": "Máy", "enablePullDownRefresh": true } }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "FactoryPulse",
+    "navigationBarBackgroundColor": "#0f1b2d",
+    "backgroundColor": "#eef1f5"
+  },
+  "tabBar": {
+    "color": "#5b6b7f",
+    "selectedColor": "#0b63ce",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "fontSize": "15px",
+    "height": "56px",
+    "list": [
+      { "pagePath": "pages/jobs/jobs", "text": "Job" },
+      { "pagePath": "pages/scan/scan", "text": "Quét mã" },
+      { "pagePath": "pages/account/account", "text": "Tài khoản" }
+    ]
+  }
+}
