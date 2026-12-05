@@ -172,6 +172,25 @@ describe('SyncEngine.syncNow', () => {
     expect((await store.listQueue())[0]).toMatchObject({ syncStatus: 'FAILED', retryable: true, lastError: 'disk full' });
   });
 
+  it('dọn outbox không làm dùng lại sequence khi lần ghi bộ đếm trước bị lỗi', async () => {
+    let online = false;
+    const { store, engine } = setup(ok, { isOnline: () => online, keepSynced: 0 });
+    await store.saveJobs([job('J1')]);
+    const setMeta = store.setMeta.bind(store);
+    store.setMeta = async (k, v) => {
+      if (k === 'sequenceByJob') throw new Error('disk full');
+      return setMeta(k, v);
+    };
+    await engine.enqueue('J1', 'START'); // bộ đếm không ghi được
+    store.setMeta = setMeta;
+    online = true;
+    await engine.syncNow(); // SYNCED rồi bị dọn (keepSynced = 0)
+    expect(await store.listQueue()).toHaveLength(0);
+    online = false;
+    await engine.enqueue('J1', 'PAUSE', { reasonCode: 'BREAK' });
+    expect((await store.listQueue())[0]!.sequence).toBe(2);
+  });
+
   it('chỉ giữ N event SYNCED mới nhất', async () => {
     let online = false;
     const { store, engine, tick } = setup(ok, { isOnline: () => online, keepSynced: 2 });

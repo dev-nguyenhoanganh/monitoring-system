@@ -290,6 +290,10 @@ export class SyncEngine {
     await store.updateQueue(patches);
     await store.setMeta(LAST_SYNC_KEY, response.serverTime);
     // Giữ lịch sử SYNCED vừa đủ để xem lại; outbox không phình theo thời gian dùng app.
+    // Trước khi xoá, chốt bộ đếm sequence ≥ sequence lớn nhất trong outbox (phòng lần ghi bộ đếm trước bị lỗi).
+    const maxByJob: Record<string, number> = {};
+    for (const i of await store.listQueue()) maxByJob[i.jobId] = Math.max(maxByJob[i.jobId] ?? 0, i.sequence);
+    await this.seedSequences(maxByJob);
     await store.pruneSynced(this.deps.keepSynced ?? 100);
 
     // CONFLICT: state local đã lệch → lấy lại Job thật từ server (không âm thầm bỏ qua: event vẫn hiện ở màn Đồng bộ).
