@@ -1,32 +1,25 @@
-import type { DowntimeReason, Job, JobAction, JobActionRequest } from '@factory-pulse/contracts';
+import type { DowntimeReason, Job, JobAction } from '@factory-pulse/contracts';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
+import { localStore, syncEngine } from '@/offline';
+import { mergeServerJobs } from '@/offline/sync-engine';
 import { api } from '@/services/client';
+import { toAppError } from '@/services/errors';
 import { readJson, writeJson } from '@/utils/storage';
-import { uuid } from '@/utils/id';
 
-const SEQ_KEY = 'fp.jobSequence';
+const REASONS_KEY = 'fp.downtimeReasons';
 
 /**
- * Job của Operator đang đăng nhập (`mine=true`: Job được giao + Job chưa ai nhận trên máy được giao).
- * Thao tác ở issue này gọi thẳng REST; issue offline (#38) sẽ chuyển sang outbox + sync.
+ * Job của Operator (`mine=true`), offline-first (FR-08):
+ * - Đọc: server khi có mạng (gộp với bản local còn event chưa sync), lỗi mạng → bản cache trong LocalStore.
+ * - Ghi: mọi thao tác đi qua outbox của SyncEngine, kể cả khi đang online → chỉ một đường đi, giữ đúng thứ tự.
  */
 export const useJobsStore = defineStore('jobs', () => {
   const items = ref<Job[]>([]);
   const loading = ref(false);
-  const loadedAt = ref<number | null>(null);
-  const reasons = ref<DowntimeReason[]>([]);
-
-  async function fetchMine(): Promise<void> {
-    loading.value = true;
-    try {
-      const page = await api.jobs.list({ mine: true, size: 100 });
-      items.value = page.items;
-      loadedAt.value = Date.now();
-    } finally {
-      loading.value = false;
-    }
-  }
+  /** true: danh sách đang hiển thị lấy từ cache vì không gọi được server. */
+  const fromCache = ref(false);
+  const reasons = ref<DowntimeReason[]>(readJson<DowntimeReason[]>(REASONS_KEY) ?? []);
 
   function upsert(job: Job): void {
     const i = items.value.findIndex((j) => j.id === job.id);
@@ -34,30 +27,61 @@ export const useJobsStore = defineStore('jobs', () => {
     else items.value.push(job);
   }
 
+  async function fetchMine(): Promise<void> {
+    loading.value = true;
+    try {
+      const page = await api.jobs.list({ mine: true, size: 100 });
+      const merged = mergeServerJobs(page.items, await localStore.listJobs(), await localStore.listQueue());
+      await localStore.saveJobs(merged);
+      items.value = merged;
+      fromCache.value = false;
+    } catch (err) {
+      if (!toAppError(err).isNetwork) throw err;
+      items.value = await localStore.listJobs();
+      fromCache.value = true;
+      if (items.value.length === 0) throw err;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  /** Mở chi tiết: ưu tiên bản local nếu Job còn event chưa sync, không thì hỏi server, offline thì dùng cache. */
   async function fetchOne(id: string): Promise<Job> {
-    const job = await api.jobs.get(id);
-    upsert(job);
-    return job;
+    try {
+      const server = await api.jobs.get(id);
+      const [job] = mergeServerJobs([server], await localStore.listJobs(), await localStore.listQueue());
+      await localStore.saveJobs([job!]);
+      upsert(job!);
+      return job!;
+    } catch (err) {
+      const cached = toAppError(err).isNetwork ? await localStore.getJob(id) : null;
+      if (!cached) throw err;
+      upsert(cached);
+      return cached;
+    }
   }
 
   async function loadReasons(): Promise<DowntimeReason[]> {
-    if (reasons.value.length === 0) reasons.value = await api.jobs.downtimeReasons();
+    if (reasons.value.length === 0) {
+      reasons.value = await api.jobs.downtimeReasons();
+      // Cache để Pause có lý do được cả khi offline.
+      writeJson(REASONS_KEY, reasons.value);
+    }
     return reasons.value;
   }
 
-  /**
-   * Gửi thao tác. Mỗi lần bấm có `eventId` mới (FR-06: mọi thao tác có event ID duy nhất).
-   * `sequence` theo Job, dùng chung bộ đếm với sync offline (xem JobActionRequest) để sau này
-   * event offline nối tiếp không bị server coi là thiếu sequence.
-   */
-  async function perform(job: Job, action: JobAction, extra: Pick<JobActionRequest, 'reasonCode' | 'actualQuantity'> = {}): Promise<Job> {
-    const counters = readJson<Record<string, number>>(SEQ_KEY) ?? {};
-    const sequence = (counters[job.id] ?? 0) + 1;
-    const body: JobActionRequest = { eventId: uuid(), timestamp: new Date().toISOString(), sequence, ...extra };
-    const updated = await api.jobs.action(job.id, action, body);
-    writeJson(SEQ_KEY, { ...counters, [job.id]: sequence });
+  /** Thao tác Job: validate local → outbox → UI cập nhật ngay; đồng bộ chạy nền. */
+  async function perform(job: Job, action: JobAction, extra: { reasonCode?: string; actualQuantity?: number } = {}): Promise<Job> {
+    const updated = await syncEngine.enqueue(job.id, action, extra);
     upsert(updated);
     return updated;
+  }
+
+  /** Sau khi sync có CONFLICT, Job local đã được thay bằng bản server → đọc lại. */
+  async function reloadFromLocal(): Promise<void> {
+    const local = await localStore.listJobs();
+    const byId = new Map(local.map((j) => [j.id, j]));
+    items.value = items.value.map((j) => byId.get(j.id) ?? j);
   }
 
   function findByCode(code: string): Job | undefined {
@@ -65,5 +89,5 @@ export const useJobsStore = defineStore('jobs', () => {
     return items.value.find((j) => j.code.toUpperCase() === c);
   }
 
-  return { items, loading, loadedAt, reasons, fetchMine, fetchOne, loadReasons, perform, findByCode, upsert };
+  return { items, loading, fromCache, reasons, fetchMine, fetchOne, loadReasons, perform, reloadFromLocal, findByCode, upsert };
 });

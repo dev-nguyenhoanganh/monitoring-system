@@ -5,6 +5,7 @@
     { "path": "pages/scan/scan", "style": { "navigationBarTitleText": "Quét mã" } },
     { "path": "pages/account/account", "style": { "navigationBarTitleText": "Tài khoản" } },
     { "path": "pages/job-detail/job-detail", "style": { "navigationBarTitleText": "Chi tiết Job", "enablePullDownRefresh": true } },
+    { "path": "pages/sync/sync", "style": { "navigationBarTitleText": "Đồng bộ", "enablePullDownRefresh": true } },
     { "path": "pages/machine/machine", "style": { "navigationBarTitleText": "Máy", "enablePullDownRefresh": true } }
   ],
   "globalStyle": {

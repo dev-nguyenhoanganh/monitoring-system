@@ -1,0 +1,303 @@
+import type { Job, JobAction, SyncBatchRequest, SyncBatchResponse, SyncStatus } from '@factory-pulse/contracts';
+import { toAppError } from '@/services/errors';
+import { backoffMs } from './backoff';
+import { applyLocalAction } from './local-apply';
+import { UNSYNCED, type LocalStore, type QueueItem, type QueuePatch } from './types';
+
+export interface SyncEngineDeps {
+  store: LocalStore;
+  sendBatch(req: SyncBatchRequest): Promise<SyncBatchResponse>;
+  fetchJob(id: string): Promise<Job>;
+  deviceId(): string;
+  operatorId(): string | null;
+  isOnline(): boolean;
+  newId(): string;
+  now?: () => number;
+  backoff?: (attempt: number) => number;
+  /** Hẹn giờ retry; trả về hàm huỷ. Test truyền bản giả để không phụ thuộc đồng hồ thật. */
+  schedule?: (fn: () => void, ms: number) => () => void;
+  /** Gọi sau mỗi thay đổi của outbox (UI cập nhật badge / màn Đồng bộ). */
+  onChange?: () => void;
+  batchSize?: number;
+}
+
+export interface SyncReport {
+  skipped?: 'offline' | 'empty' | 'no-session';
+  sent: number;
+  synced: number;
+  conflicts: number;
+  failed: number;
+}
+
+export type SyncCounts = Record<SyncStatus, number>;
+
+const SEQ_KEY = 'sequenceByJob';
+export const LAST_SYNC_KEY = 'lastSyncedAt';
+
+/**
+ * Sync worker của FR-08 (outbox pattern).
+ *
+ * enqueue: validate local → (Job mới + event + dòng sync_queue) trong 1 transaction → UI đổi ngay → thử sync.
+ * syncNow: lấy event cần gửi theo từng stream (jobId, sequence), đánh dấu SYNCING, gửi batch,
+ *          áp kết quả TỪNG event (SYNCED / CONFLICT / FAILED). Lỗi mạng → FAILED retryable + backoff.
+ *
+ * Thứ tự trong stream: chỉ gửi "đoạn đầu liên tục" các event chưa xong của mỗi Job; nếu event đầu
+ * chưa tới giờ retry thì cả stream chờ (gửi event sau trước sẽ bị server trả "thiếu sequence").
+ */
+export class SyncEngine {
+  private running: Promise<SyncReport> | null = null;
+  private rerun = false;
+  private cancelTimer: (() => void) | null = null;
+  private readonly now: () => number;
+
+  constructor(private readonly deps: SyncEngineDeps) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  /** Mở app: event SYNCING (app bị tắt khi đang gửi) → PENDING. Server idempotent theo eventId nên gửi lại an toàn. */
+  async start(): Promise<number> {
+    await this.deps.store.init();
+    const reset = await this.deps.store.resetSyncing();
+    this.deps.onChange?.();
+    void this.syncNow();
+    return reset;
+  }
+
+  stop(): void {
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+  }
+
+  /** Server có thể đã biết sequence lớn hơn (cài lại app, xoá dữ liệu) → lấy max để event mới không trùng sequence. */
+  async seedSequences(serverLastByJob: Record<string, number>): Promise<void> {
+    const local = (await this.deps.store.getMeta<Record<string, number>>(SEQ_KEY)) ?? {};
+    const merged = { ...local };
+    for (const [jobId, seq] of Object.entries(serverLastByJob)) merged[jobId] = Math.max(merged[jobId] ?? 0, seq);
+    await this.deps.store.setMeta(SEQ_KEY, merged);
+  }
+
+  async enqueue(jobId: string, action: JobAction, extra: { reasonCode?: string; actualQuantity?: number } = {}): Promise<Job> {
+    const operatorId = this.deps.operatorId();
+    if (!operatorId) throw new Error('Chưa đăng nhập');
+    const store = this.deps.store;
+    const job = await store.getJob(jobId);
+    if (!job) throw new Error(`Không có Job ${jobId} trong bộ nhớ máy`);
+
+    const timestamp = new Date(this.now()).toISOString();
+    const updated = applyLocalAction(job, { action, timestamp, operatorId, ...extra }, await store.listJobs());
+
+    const sequences = (await store.getMeta<Record<string, number>>(SEQ_KEY)) ?? {};
+    const sequence = (sequences[jobId] ?? 0) + 1;
+    const item: QueueItem = {
+      eventId: this.deps.newId(),
+      deviceId: this.deps.deviceId(),
+      operatorId,
+      jobId,
+      machineId: job.machineId,
+      eventType: action,
+      timestamp,
+      sequence,
+      ...(extra.reasonCode ? { reasonCode: extra.reasonCode } : {}),
+      ...(typeof extra.actualQuantity === 'number' ? { actualQuantity: extra.actualQuantity } : {}),
+      syncStatus: 'PENDING',
+      attempts: 0,
+      retryable: true,
+      lastError: null,
+      serverJobStatus: null,
+      nextRetryAt: null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    // Sequence tăng trước khi ghi event: nếu ghi event lỗi thì chỉ "bỏ phí" một số, không bao giờ dùng lại số cũ.
+    await store.setMeta(SEQ_KEY, { ...sequences, [jobId]: sequence });
+    await store.recordAction(updated, item);
+    this.deps.onChange?.();
+    void this.syncNow();
+    return updated;
+  }
+
+  async counts(): Promise<SyncCounts> {
+    const counts: SyncCounts = { PENDING: 0, SYNCING: 0, SYNCED: 0, FAILED: 0, CONFLICT: 0 };
+    for (const item of await this.deps.store.listQueue()) counts[item.syncStatus]++;
+    return counts;
+  }
+
+  /** Đưa FAILED về PENDING (nút "Thử lại" trên màn Đồng bộ) rồi sync ngay. */
+  async retryFailed(): Promise<SyncReport> {
+    const failed = (await this.deps.store.listQueue()).filter((i) => i.syncStatus === 'FAILED');
+    await this.deps.store.updateQueue(failed.map((i) => ({ eventId: i.eventId, syncStatus: 'PENDING', nextRetryAt: null, retryable: true })));
+    this.deps.onChange?.();
+    return this.syncNow();
+  }
+
+  /** Single-flight: gọi trong lúc đang sync thì chạy thêm một lượt ngay sau khi lượt hiện tại xong. */
+  syncNow(): Promise<SyncReport> {
+    if (this.running) {
+      this.rerun = true;
+      return this.running;
+    }
+    this.running = this.runOnce().finally(() => {
+      this.running = null;
+      if (this.rerun) {
+        this.rerun = false;
+        void this.syncNow();
+      }
+    });
+    return this.running;
+  }
+
+  /** Event cần gửi lượt này, theo từng stream Job. */
+  private pickBatch(queue: QueueItem[]): QueueItem[] {
+    const now = this.now();
+    const byJob = new Map<string, QueueItem[]>();
+    for (const item of queue) {
+      if (!UNSYNCED.includes(item.syncStatus)) continue;
+      const list = byJob.get(item.jobId) ?? [];
+      list.push(item);
+      byJob.set(item.jobId, list);
+    }
+    const picked: QueueItem[] = [];
+    for (const items of byJob.values()) {
+      const head = items[0]!;
+      const due = head.syncStatus === 'PENDING' || (head.syncStatus === 'FAILED' && head.retryable && (head.nextRetryAt ?? 0) <= now);
+      if (!due) continue;
+      for (const item of items) {
+        if (item.syncStatus === 'FAILED' && !item.retryable) break;
+        picked.push(item);
+      }
+    }
+    return picked;
+  }
+
+  private async runOnce(): Promise<SyncReport> {
+    const report: SyncReport = { sent: 0, synced: 0, conflicts: 0, failed: 0 };
+    const { store } = this.deps;
+    if (!this.deps.operatorId()) return { ...report, skipped: 'no-session' };
+    if (!this.deps.isOnline()) return { ...report, skipped: 'offline' };
+
+    const batchSize = this.deps.batchSize ?? 50;
+    const candidates = this.pickBatch(await store.listQueue());
+    const batch = candidates.slice(0, batchSize);
+    // Còn event chưa vào batch này → chạy thêm lượt ngay sau.
+    if (candidates.length > batchSize) this.rerun = true;
+    if (batch.length === 0) {
+      this.scheduleNextRetry();
+      return { ...report, skipped: 'empty' };
+    }
+
+    await store.updateQueue(batch.map((i) => ({ eventId: i.eventId, syncStatus: 'SYNCING' })));
+    this.deps.onChange?.();
+    report.sent = batch.length;
+
+    const toEvent = (i: QueueItem) => ({
+      eventId: i.eventId,
+      deviceId: i.deviceId,
+      operatorId: i.operatorId,
+      jobId: i.jobId,
+      machineId: i.machineId,
+      eventType: i.eventType,
+      timestamp: i.timestamp,
+      sequence: i.sequence,
+      ...(i.reasonCode ? { reasonCode: i.reasonCode } : {}),
+      ...(typeof i.actualQuantity === 'number' ? { actualQuantity: i.actualQuantity } : {}),
+    });
+
+    let response: SyncBatchResponse;
+    try {
+      response = await this.deps.sendBatch({ deviceId: this.deps.deviceId(), events: batch.map(toEvent) });
+    } catch (err) {
+      const e = toAppError(err);
+      // 401 (hết phiên): không phải lỗi của event → trả về PENDING, gửi lại sau khi đăng nhập.
+      if (e.status === 401) {
+        await store.updateQueue(batch.map((i) => ({ eventId: i.eventId, syncStatus: 'PENDING' })));
+      } else {
+        // Mạng / 5xx: không biết server đã xử lý chưa → FAILED retryable; gửi lại an toàn nhờ idempotency.
+        const retryable = e.status === 0 || e.status >= 500;
+        await store.updateQueue(batch.map((i) => this.failPatch(i, e.message, retryable)));
+        report.failed = batch.length;
+      }
+      this.deps.onChange?.();
+      this.scheduleNextRetry();
+      return report;
+    }
+
+    const byId = new Map(batch.map((i) => [i.eventId, i]));
+    const patches: QueuePatch[] = [];
+    const conflictJobs = new Set<string>();
+    for (const r of response.results) {
+      const item = byId.get(r.eventId);
+      if (!item) continue;
+      byId.delete(r.eventId);
+      if (r.status === 'SYNCED') {
+        patches.push({ eventId: r.eventId, syncStatus: 'SYNCED', lastError: null, nextRetryAt: null });
+        report.synced++;
+      } else if (r.status === 'CONFLICT') {
+        patches.push({ eventId: r.eventId, syncStatus: 'CONFLICT', lastError: r.reason, serverJobStatus: r.serverJobStatus ?? null, nextRetryAt: null });
+        conflictJobs.add(item.jobId);
+        report.conflicts++;
+      } else {
+        patches.push(this.failPatch(item, r.reason, r.retryable));
+        report.failed++;
+      }
+    }
+    // Server không trả kết quả cho event nào đó (không nên xảy ra) → coi như lỗi tạm thời.
+    for (const item of byId.values()) {
+      patches.push(this.failPatch(item, 'Server không trả kết quả cho event này', true));
+      report.failed++;
+    }
+    await store.updateQueue(patches);
+    await store.setMeta(LAST_SYNC_KEY, response.serverTime);
+
+    // CONFLICT: state local đã lệch → lấy lại Job thật từ server (không âm thầm bỏ qua: event vẫn hiện ở màn Đồng bộ).
+    for (const jobId of conflictJobs) {
+      try {
+        await store.saveJobs([await this.deps.fetchJob(jobId)]);
+      } catch {
+        /* offline lần nữa: lần sau tải danh sách Job sẽ sửa */
+      }
+    }
+    this.deps.onChange?.();
+    this.scheduleNextRetry();
+    return report;
+  }
+
+  private failPatch(item: QueueItem, reason: string, retryable: boolean): QueuePatch {
+    const attempts = item.attempts + 1;
+    const backoff = this.deps.backoff ?? backoffMs;
+    return {
+      eventId: item.eventId,
+      syncStatus: 'FAILED',
+      attempts,
+      retryable,
+      lastError: reason,
+      nextRetryAt: retryable ? this.now() + backoff(attempts) : null,
+    };
+  }
+
+  /** Hẹn lượt sync kế tiếp vào thời điểm retry sớm nhất (nếu có). */
+  private scheduleNextRetry(): void {
+    void this.deps.store.listQueue().then((queue) => {
+      this.cancelTimer?.();
+      this.cancelTimer = null;
+      const next = queue
+        .filter((i) => i.syncStatus === 'FAILED' && i.retryable && i.nextRetryAt !== null)
+        .reduce<number | null>((min, i) => (min === null || i.nextRetryAt! < min ? i.nextRetryAt! : min), null);
+      if (next === null) return;
+      const schedule = this.deps.schedule ?? ((fn, ms) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      });
+      this.cancelTimer = schedule(() => void this.syncNow(), Math.max(0, next - this.now()));
+    });
+  }
+}
+
+/**
+ * Gộp danh sách Job từ server với bản local: Job còn event chưa đồng bộ thì GIỮ bản local
+ * (server chưa biết thao tác offline, ghi đè sẽ làm UI "nhảy ngược").
+ */
+export function mergeServerJobs(server: Job[], local: Job[], queue: QueueItem[]): Job[] {
+  const dirty = new Set(queue.filter((i) => UNSYNCED.includes(i.syncStatus)).map((i) => i.jobId));
+  const localById = new Map(local.map((j) => [j.id, j]));
+  return server.map((j) => (dirty.has(j.id) && localById.has(j.id) ? localById.get(j.id)! : j));
+}

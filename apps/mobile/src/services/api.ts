@@ -9,6 +9,9 @@ import type {
   LogoutRequest,
   Machine,
   Page,
+  SyncBatchRequest,
+  SyncBatchResponse,
+  SyncStatusResponse,
 } from '@factory-pulse/contracts';
 import type { HttpClient } from './http';
 
@@ -28,6 +31,11 @@ export function createApi(http: HttpClient) {
       action: (id: string, action: JobAction, body: JobActionRequest) =>
         http.post<Job>(`/jobs/${enc(id)}/${action.toLowerCase()}`, body),
       downtimeReasons: () => http.get<DowntimeReason[]>('/downtime-reasons'),
+    },
+    sync: {
+      /** FR-08: gửi batch event offline, server xử lý idempotent theo eventId. */
+      events: (body: SyncBatchRequest) => http.post<SyncBatchResponse>('/sync/events', body),
+      status: (deviceId: string) => http.get<SyncStatusResponse>('/sync/status', { params: { deviceId } }),
     },
     machines: {
       get: (id: string) => http.get<Machine>(`/machines/${enc(id)}`),

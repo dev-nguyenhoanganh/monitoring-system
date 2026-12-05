@@ -16,6 +16,9 @@ export function validateSyncEvent(e: unknown): string | null {
   if (!JOB_ACTIONS.has(ev.eventType as string)) return `eventType không hợp lệ: ${String(ev.eventType)}`;
   if (!Number.isInteger(ev.sequence) || (ev.sequence as number) < 1) return 'sequence phải là số nguyên >= 1';
   if (Number.isNaN(Date.parse(ev.timestamp!))) return 'timestamp không phải ISO-8601';
+  if (ev.actualQuantity !== undefined && (!Number.isInteger(ev.actualQuantity) || ev.actualQuantity < 0)) {
+    return 'actualQuantity phải là số nguyên >= 0';
+  }
   return null;
 }
 
@@ -158,6 +161,7 @@ export function processSyncBatch(
         operatorId: event.operatorId,
         deviceId: event.deviceId,
         ...(event.reasonCode ? { reasonCode: event.reasonCode } : {}),
+        ...(typeof event.actualQuantity === 'number' ? { actualQuantity: event.actualQuantity } : {}),
       });
       state.lastSequence = event.sequence;
       if (outcome.ok) {

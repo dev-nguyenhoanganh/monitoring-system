@@ -32,10 +32,40 @@
         </text>
       </view>
     </view>
+    <view class="card info">
+      <view
+        class="kv link"
+        data-testid="open-sync"
+        @tap="openSync"
+      >
+        <text class="muted">
+          Đồng bộ
+        </text>
+        <text>{{ sync.unsynced > 0 ? `${sync.unsynced} chờ gửi` : 'Đã đồng bộ' }} ›</text>
+      </view>
+      <view
+        v-if="IS_DEMO"
+        class="kv"
+      >
+        <view class="col">
+          <text>Giả lập mất mạng</text>
+          <text class="muted small">
+            Chỉ có ở bản demo, để thử làm việc offline
+          </text>
+        </view>
+        <view data-testid="toggle-offline">
+          <switch
+            :checked="offline"
+            color="#a85b00"
+            @change="toggleOffline"
+          />
+        </view>
+      </view>
+    </view>
     <button
       class="btn danger"
       data-testid="logout"
-      @tap="session.logout()"
+      @tap="logout"
     >
       Đăng xuất
     </button>
@@ -44,12 +74,44 @@
 
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app';
+import { ref } from 'vue';
 import { API_BASE_URL, IS_DEMO } from '@/config';
+import { isSimulatedOffline, setSimulatedOffline } from '@/demo/network';
 import { getDeviceId } from '@/services/device';
 import { requireSession, useSessionStore } from '@/stores/session';
+import { useSyncStore } from '@/stores/sync';
 
 const session = useSessionStore();
+const sync = useSyncStore();
 const deviceId = getDeviceId();
+const offline = ref(isSimulatedOffline());
+
+function toggleOffline(e: Event): void {
+  // Sự kiện change của <switch> trong UniApp mang giá trị ở `detail.value`.
+  const value = (e as unknown as { detail: { value: boolean } }).detail.value;
+  offline.value = value;
+  setSimulatedOffline(value);
+}
+
+function openSync(): void {
+  uni.navigateTo({ url: '/pages/sync/sync' });
+}
+
+/** Còn thao tác chưa gửi thì cảnh báo: event mang operatorId của người này, người khác đăng nhập sẽ không gửi thay được. */
+function logout(): void {
+  if (sync.unsynced === 0) {
+    void session.logout();
+    return;
+  }
+  uni.showModal({
+    title: 'Còn thao tác chưa đồng bộ',
+    content: `Còn ${sync.unsynced} thao tác chưa gửi lên server. Chúng vẫn được giữ trên máy và sẽ gửi khi bạn đăng nhập lại. Vẫn đăng xuất?`,
+    confirmText: 'Đăng xuất',
+    success: (r) => {
+      if (r.confirm) void session.logout();
+    },
+  });
+}
 
 onShow(() => {
   requireSession();
@@ -77,5 +139,15 @@ onShow(() => {
 }
 .btn {
   margin-top: 24rpx;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+}
+.small {
+  font-size: 24rpx;
+}
+.link {
+  min-height: 88rpx;
 }
 </style>

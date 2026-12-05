@@ -13,6 +13,7 @@
       {{ error || 'Không tìm thấy Job' }}
     </view>
     <template v-else>
+      <SyncBar />
       <view class="card head">
         <view class="row">
           <text
@@ -142,6 +143,13 @@
         data-testid="stop-quantity"
         :placeholder="String(job?.actualQuantity ?? '')"
       >
+      <text
+        v-if="stopError"
+        class="error-text stop-error"
+        data-testid="stop-error"
+      >
+        {{ stopError }}
+      </text>
       <view class="sheet-actions">
         <button
           class="btn ghost"
@@ -162,26 +170,30 @@
 </template>
 
 <script setup lang="ts">
-import type { Job, JobAction, JobActionRequest } from '@factory-pulse/contracts';
+import type { Job, JobAction } from '@factory-pulse/contracts';
 import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import { computed, ref } from 'vue';
 import BottomSheet from '@/components/BottomSheet.vue';
 import JobStatusBadge from '@/components/JobStatusBadge.vue';
+import SyncBar from '@/components/SyncBar.vue';
 import { ACTION_LABEL, availableActions, progressPercent } from '@/features/jobs/job-actions';
 import { describeError } from '@/services/errors';
 import { useJobsStore } from '@/stores/jobs';
+import { useSyncStore } from '@/stores/sync';
 import { requireSession } from '@/stores/session';
 import { formatDateTime } from '@/utils/format';
 
 const ACTION_TONE: Record<JobAction, string> = { START: 'success', PAUSE: 'warning', RESUME: 'primary', STOP: 'danger' };
 
 const jobs = useJobsStore();
+const sync = useSyncStore();
 const jobId = ref('');
 const loading = ref(false);
 const error = ref('');
 const busy = ref<JobAction | null>(null);
 const sheet = ref<'PAUSE' | 'STOP' | null>(null);
 const stopQty = ref('');
+const stopError = ref('');
 
 const job = computed<Job | undefined>(() => jobs.items.find((j) => j.id === jobId.value));
 const actions = computed(() => (job.value ? availableActions(job.value.status) : []));
@@ -221,6 +233,7 @@ function onAction(action: JobAction): void {
     sheet.value = 'PAUSE';
   } else if (action === 'STOP') {
     stopQty.value = '';
+    stopError.value = '';
     sheet.value = 'STOP';
   } else void run(action);
 }
@@ -231,24 +244,31 @@ function pause(reasonCode: string): void {
 }
 
 function stop(): void {
+  const raw = String(stopQty.value).trim();
+  const qty = Number(raw);
+  // Nhập sai thì báo ngay, không âm thầm kết thúc với số lượng cũ.
+  if (raw !== '' && (!Number.isInteger(qty) || qty < 0)) {
+    stopError.value = 'Số lượng phải là số nguyên không âm';
+    return;
+  }
   sheet.value = null;
-  const qty = Number(stopQty.value);
-  void run('STOP', stopQty.value !== '' && Number.isFinite(qty) && qty >= 0 ? { actualQuantity: Math.floor(qty) } : {});
+  void run('STOP', raw === '' ? {} : { actualQuantity: qty });
 }
 
-async function run(action: JobAction, extra: Pick<JobActionRequest, 'reasonCode' | 'actualQuantity'> = {}): Promise<void> {
+async function run(action: JobAction, extra: { reasonCode?: string; actualQuantity?: number } = {}): Promise<void> {
   if (!job.value || busy.value) return;
   busy.value = action;
   try {
+    // Ghi vào outbox trên máy (không chờ server) → offline vẫn bấm được; đồng bộ chạy nền.
     await jobs.perform(job.value, action, extra);
-    uni.showToast({ title: `${ACTION_LABEL[action]}: OK`, icon: 'success' });
+    uni.showToast({ title: sync.online ? `${ACTION_LABEL[action]}: đã ghi` : `${ACTION_LABEL[action]}: lưu offline`, icon: 'success' });
     // #ifdef APP-PLUS
     uni.vibrateShort({});
     // #endif
   } catch (e) {
-    // 409 (máy đã có Job khác RUNNING, trạng thái đổi trên thiết bị khác...) → báo rõ rồi tải lại trạng thái thật.
+    // Bị chặn ở bước validate local (sai trạng thái, máy đang chạy Job khác...).
+    // Kết quả từ server (CONFLICT) không về đây mà hiện ở thanh đồng bộ / màn Đồng bộ.
     uni.showModal({ title: 'Không thực hiện được', content: describeError(e), showCancel: false });
-    void load();
   } finally {
     busy.value = null;
   }
@@ -342,6 +362,10 @@ function openMachine(): void {
 }
 .qty-input {
   margin: 16rpx 0 24rpx;
+}
+.stop-error {
+  display: block;
+  margin: -12rpx 0 20rpx;
 }
 .sheet-actions {
   display: grid;
