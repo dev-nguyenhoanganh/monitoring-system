@@ -1,7 +1,7 @@
 import type { AndonAlert } from '@factory-pulse/contracts';
 import type { RealtimeState } from '@factory-pulse/realtime';
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { AlertFeed, SEVERITY_META } from '@/features/andon/alerts';
 import { realtime, startRealtime, stopRealtime } from '@/realtime';
 import { api } from '@/services/client';
@@ -56,11 +56,20 @@ export const useAndonStore = defineStore('andon', () => {
     console.info(`[andon] ${SEVERITY_META[alert.severity].label}: ${alert.machineId} – ${alert.message}`);
   }
 
+  /**
+   * Đã có snapshot đầu tiên của phiên chưa. Từ snapshot thứ hai (resync sau reconnect), cảnh báo OPEN mới
+   * là cảnh báo lỡ lúc mất kết nối → báo như sự kiện realtime. Snapshot đầu chỉ bật badge, không báo dồn.
+   */
+  let loadedOnce = false;
+
   async function refresh(): Promise<void> {
     error.value = '';
     try {
       const page = await api.andon.list({ size: 100 });
-      feed.load(page.items);
+      // Đã đăng xuất trong lúc chờ → bỏ kết quả (không đổ cảnh báo của phiên cũ vào store).
+      if (!started) return;
+      feed.load(page.items, { notify: loadedOnce });
+      loadedOnce = true;
       sync();
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
@@ -90,6 +99,11 @@ export const useAndonStore = defineStore('andon', () => {
     // Kênh factory: server đã lọc theo máy Operator được giao.
     unsubscribe = (session.user?.factoryIds ?? []).map((id) => realtime.subscribe(`factory:${id}`));
     await startRealtime(() => session.tokens?.accessToken ?? null);
+    // stop() (đăng xuất) có thể chạy trong lúc chờ import demo / connect: hoàn tác thay vì tiếp tục.
+    if (!started) {
+      stopRealtime();
+      return;
+    }
     await refresh();
   }
 
@@ -98,8 +112,8 @@ export const useAndonStore = defineStore('andon', () => {
     unsubscribe.forEach((fn) => fn());
     unsubscribe = [];
     stopRealtime();
-    feed.load([]);
-    feed.markAllSeen();
+    feed.reset();
+    loadedOnce = false;
     sync();
   }
 
@@ -111,6 +125,15 @@ export const useAndonStore = defineStore('andon', () => {
   function dismissBanner(): void {
     banner.value = null;
   }
+
+  // Đăng xuất (hoặc phiên hết hạn) → huỷ subscribe, xoá cảnh báo. Theo dõi session thay vì để session
+  // import store này, tránh import vòng session ↔ andon.
+  watch(
+    () => session.isLoggedIn,
+    (loggedIn) => {
+      if (!loggedIn) stop();
+    },
+  );
 
   return { alerts, unseen, banner, connection, error, start, stop, refresh, markAllSeen, dismissBanner, updateBadge };
 });

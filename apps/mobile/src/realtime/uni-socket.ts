@@ -31,11 +31,20 @@ export function createUniSocket(url: string): WebSocketLike {
     socket.onopen?.({});
   });
   task.onMessage((res) => socket.onmessage?.({ data: res.data }));
-  task.onError((err) => socket.onerror?.(err));
-  task.onClose((res) => {
+  // Phát onclose đúng một lần: có nền tảng chỉ bắn onError (không bắn onClose) khi kết nối thất bại,
+  // khi đó RealtimeClient vẫn phải nhận onclose để lên lịch reconnect.
+  const closeOnce = (code: number, reason: string) => {
+    if (socket.readyState === CLOSED) return;
     socket.readyState = CLOSED;
+    socket.onclose?.({ code, reason });
+  };
+  task.onError((err) => {
+    socket.onerror?.(err);
+    if (socket.readyState === CONNECTING) closeOnce(1006, 'connect failed');
+  });
+  task.onClose((res) => {
     const r = res as { code?: number; reason?: string };
-    socket.onclose?.({ code: r.code ?? 1006, reason: r.reason ?? '' });
+    closeOnce(r.code ?? 1006, r.reason ?? '');
   });
   return socket;
 }

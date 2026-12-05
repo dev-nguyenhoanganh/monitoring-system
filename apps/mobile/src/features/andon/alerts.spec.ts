@@ -29,6 +29,7 @@ describe('AlertFeed', () => {
     const onNew = vi.fn();
     const feed = new AlertFeed(() => ['MCH-001'], onNew);
     feed.load([alert('old')]);
+    feed.markAllSeen();
     feed.apply('ANDON_ALERT_CREATED', alert('x', { machineId: 'MCH-040' }));
     feed.apply('ANDON_ALERT_CREATED', alert('n1'));
     feed.apply('ANDON_ALERT_CREATED', alert('n1')); // trùng (gửi lại sau reconnect)
@@ -42,12 +43,51 @@ describe('AlertFeed', () => {
   });
 
   it('markAllSeen xoá badge; load lại giữ unseen còn hiệu lực', () => {
-    const feed = new AlertFeed(() => undefined);
+    const feed = new AlertFeed(() => ['MCH-001']);
     feed.apply('ANDON_ALERT_CREATED', alert('n1'));
     feed.load([alert('n1')]);
     expect(feed.snapshot().unseen).toEqual(['n1']);
     feed.markAllSeen();
     expect(feed.snapshot().unseen).toEqual([]);
+  });
+});
+
+describe('AlertFeed – review #44', () => {
+  it('snapshot sau reconnect báo cảnh báo OPEN lỡ lúc mất kết nối; snapshot đầu chỉ bật badge', () => {
+    const onNew = vi.fn();
+    const feed = new AlertFeed(() => ['MCH-001'], onNew);
+    feed.load([alert('a'), alert('ack', { status: 'ACKNOWLEDGED' })]);
+    expect(onNew).not.toHaveBeenCalled();
+    expect(feed.snapshot().unseen).toEqual(['a']);
+
+    feed.markAllSeen();
+    feed.load([alert('a'), alert('missed', { severity: 'CRITICAL' })], { notify: true });
+    expect(onNew).toHaveBeenCalledTimes(1);
+    expect(onNew.mock.calls[0]![0]).toMatchObject({ id: 'missed' });
+    expect(feed.snapshot().unseen).toEqual(['missed']);
+  });
+
+  it('không có danh sách máy thì không nhận cảnh báo nào (fail-closed)', () => {
+    const onNew = vi.fn();
+    const feed = new AlertFeed(() => undefined, onNew);
+    feed.load([alert('a')]);
+    feed.apply('ANDON_ALERT_CREATED', alert('b'));
+    expect(feed.snapshot()).toEqual({ alerts: [], unseen: [] });
+    expect(onNew).not.toHaveBeenCalled();
+  });
+
+  it('sự kiện hoặc snapshot cũ đến muộn không kéo trạng thái lùi', () => {
+    const onNew = vi.fn();
+    const feed = new AlertFeed(() => ['MCH-001'], onNew);
+    feed.apply('ANDON_ALERT_RESOLVED', alert('r', { status: 'RESOLVED' }));
+    feed.apply('ANDON_ALERT_CREATED', alert('r'));
+    expect(onNew).not.toHaveBeenCalled();
+    expect(feed.snapshot().alerts).toEqual([]);
+
+    feed.apply('ANDON_ALERT_CREATED', alert('k'));
+    feed.apply('ANDON_ALERT_ACKNOWLEDGED', alert('k', { status: 'ACKNOWLEDGED' }));
+    feed.load([alert('k')], { notify: true }); // snapshot REST cũ
+    expect(feed.snapshot().alerts[0]).toMatchObject({ id: 'k', status: 'ACKNOWLEDGED' });
   });
 });
 
