@@ -16,6 +16,8 @@ pnpm mobile        # H5 dev server, mở URL in ra (mặc định :5175), bật 
 pnpm mobile:demo
 ```
 
+Bản demo đã deploy: https://dev-nguyenhoanganh.github.io/monitoring-system/mobile/ (workflow `deploy-pages.yml` build bằng `pnpm build:demo:mobile` với `VITE_BASE=/monitoring-system/mobile/`).
+
 Tài khoản: `operator` / `password`. Tài khoản `supervisor`, `admin` bị từ chối vì app chỉ dành cho Operator.
 
 ### Chạy trên điện thoại Android

@@ -1,6 +1,7 @@
 name: Deploy demo to GitHub Pages
 
-# Bản demo tĩnh: mock backend chạy ngay trong trình duyệt (`pnpm build:demo`, xem apps/web/README.md).
+# Bản demo tĩnh: mock backend chạy ngay trong trình duyệt.
+# Web ở /<repo>/ (`pnpm build:demo`), app mobile ở /<repo>/mobile/ (`pnpm build:demo:mobile`).
 # Cần bật một lần: Settings → Pages → Source = GitHub Actions.
 on:
   push:
@@ -41,6 +42,15 @@ jobs:
         run: pnpm build:demo
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
+
+      # App mobile (UniApp H5) nằm dưới /<tên repo>/mobile/, gộp vào cùng artifact với web.
+      - name: Build mobile demo
+        run: pnpm build:demo:mobile
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/mobile/
+
+      - name: Copy mobile demo into site
+        run: cp -r apps/mobile/dist/build/h5 apps/web/dist/mobile
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
