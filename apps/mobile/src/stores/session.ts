@@ -6,6 +6,7 @@ import { api, bindAuth } from '@/services/client';
 import { getDeviceId } from '@/services/device';
 import { AppError } from '@/services/errors';
 import { readJson, removeKey, writeJson } from '@/utils/storage';
+import { useAndonStore } from './andon';
 
 const KEY = 'fp.session';
 
@@ -34,6 +35,7 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   function clear(): void {
+    useAndonStore().stop();
     user.value = null;
     tokens.value = null;
     persist();

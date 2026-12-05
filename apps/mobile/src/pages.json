@@ -2,6 +2,7 @@
   "pages": [
     { "path": "pages/login/login", "style": { "navigationStyle": "custom" } },
     { "path": "pages/jobs/jobs", "style": { "navigationBarTitleText": "Job của tôi", "enablePullDownRefresh": true } },
+    { "path": "pages/alerts/alerts", "style": { "navigationBarTitleText": "Cảnh báo", "enablePullDownRefresh": true } },
     { "path": "pages/scan/scan", "style": { "navigationBarTitleText": "Quét mã" } },
     { "path": "pages/account/account", "style": { "navigationBarTitleText": "Tài khoản" } },
     { "path": "pages/job-detail/job-detail", "style": { "navigationBarTitleText": "Chi tiết Job", "enablePullDownRefresh": true } },
@@ -23,6 +24,7 @@
     "height": "56px",
     "list": [
       { "pagePath": "pages/jobs/jobs", "text": "Job" },
+      { "pagePath": "pages/alerts/alerts", "text": "Cảnh báo" },
       { "pagePath": "pages/scan/scan", "text": "Quét mã" },
       { "pagePath": "pages/account/account", "text": "Tài khoản" }
     ]

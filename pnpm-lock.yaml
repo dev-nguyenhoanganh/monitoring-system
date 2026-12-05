@@ -50,6 +50,9 @@ importers:
       '@factory-pulse/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@factory-pulse/realtime':
+        specifier: workspace:*
+        version: link:../../packages/realtime
       pinia:
         specifier: 2.1.7
         version: 2.1.7(typescript@5.9.3)(vue@3.4.21(typescript@5.9.3))

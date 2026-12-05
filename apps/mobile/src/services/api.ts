@@ -1,4 +1,6 @@
 import type {
+  AndonAlert,
+  AndonAlertQuery,
   DowntimeReason,
   Job,
   JobAction,
@@ -31,6 +33,10 @@ export function createApi(http: HttpClient) {
       action: (id: string, action: JobAction, body: JobActionRequest) =>
         http.post<Job>(`/jobs/${enc(id)}/${action.toLowerCase()}`, body),
       downtimeReasons: () => http.get<DowntimeReason[]>('/downtime-reasons'),
+    },
+    andon: {
+      /** Server đã lọc theo máy Operator được giao. */
+      list: (query: AndonAlertQuery) => http.get<Page<AndonAlert>>('/andon/alerts', { params: { ...query } }),
     },
     sync: {
       /** FR-08: gửi batch event offline, server xử lý idempotent theo eventId. */

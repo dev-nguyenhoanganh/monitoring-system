@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <AlertBanner />
     <view class="card">
       <text
         class="name"
@@ -75,6 +76,7 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app';
 import { ref } from 'vue';
+import AlertBanner from '@/components/AlertBanner.vue';
 import { API_BASE_URL, IS_DEMO } from '@/config';
 import { isSimulatedOffline, setSimulatedOffline } from '@/demo/network';
 import { getDeviceId } from '@/services/device';

@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <AlertBanner />
     <SyncBar :from-cache="jobs.fromCache" />
     <view class="filters">
       <view
@@ -47,6 +48,7 @@
 import type { Job } from '@factory-pulse/contracts';
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import { computed, ref } from 'vue';
+import AlertBanner from '@/components/AlertBanner.vue';
 import JobCard from '@/components/JobCard.vue';
 import SyncBar from '@/components/SyncBar.vue';
 import { JOB_FILTERS, matchesFilter, sortJobs, type JobFilter } from '@/features/jobs/job-actions';
