@@ -5,6 +5,8 @@ import type { LocalStore, QueueItem, QueuePatch } from './types';
 export interface KvBackend {
   read(): string | null;
   write(value: string): void;
+  /** Cất bản dữ liệu không đọc được sang chỗ khác trước khi ghi đè (không mất event chưa sync). */
+  backup?(raw: string): void;
 }
 
 interface Doc {
@@ -40,10 +42,13 @@ export class KvLocalStore implements LocalStore {
     if (!raw) return empty();
     try {
       const doc = JSON.parse(raw) as Doc;
-      return doc.version === 1 ? doc : empty();
+      if (doc.version === 1) return doc;
     } catch {
-      return empty();
+      /* hỏng JSON: xử lý chung bên dưới */
     }
+    // Không đọc được: giữ bản gốc ở key backup để còn cứu dữ liệu bằng tay, rồi mới bắt đầu document mới.
+    this.backend.backup?.(raw);
+    return empty();
   }
 
   private mutate<T>(fn: (doc: Doc) => T): T {

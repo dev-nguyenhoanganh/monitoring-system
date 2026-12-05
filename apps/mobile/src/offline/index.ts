@@ -4,6 +4,7 @@ import { isSimulatedOffline, onSimulatedOfflineChange } from '@/demo/network';
 import { api } from '@/services/client';
 import { getDeviceId } from '@/services/device';
 import { uuid } from '@/utils/id';
+import { readJson } from '@/utils/storage';
 import { KvLocalStore } from './kv-store';
 import { SqliteLocalStore } from './sqlite-store';
 import { SyncEngine } from './sync-engine';
@@ -32,6 +33,7 @@ function createStore(): LocalStore {
       return typeof v === 'string' && v !== '' ? v : null;
     },
     write: (v) => uni.setStorageSync(KV_KEY, v),
+    backup: (raw) => uni.setStorageSync(`${KV_KEY}.corrupt.${Date.now()}`, raw),
   });
 }
 
@@ -64,7 +66,25 @@ export const syncEngine = new SyncEngine({
   isOnline,
   newId: uuid,
   onChange: () => changeListener(),
+  legacySequences: () => readJson<Record<string, number>>('fp.jobSequence'),
 });
+
+let seeded = false;
+
+/**
+ * Server có thể đã nhận sequence lớn hơn bộ đếm local (cài lại app, xoá dữ liệu) → lấy max trước khi ghi event mới.
+ * Đăng nhập lúc offline thì thử lại khi có mạng. Lỗi không chặn gì: chỉ là bước phòng hờ.
+ */
+export async function seedSequencesFromServer(force = false): Promise<void> {
+  if ((seeded && !force) || !isOnline()) return;
+  try {
+    const status = await api.sync.status(getDeviceId());
+    await syncEngine.seedSequences(status.lastSequenceByJob);
+    seeded = true;
+  } catch {
+    /* thử lại lần có mạng sau */
+  }
+}
 
 let started = false;
 
@@ -88,12 +108,12 @@ export function startOffline(opts: { operatorId: () => string | null; onChange: 
   uni.onNetworkStatusChange((res) => {
     networkUp = res.isConnected;
     emitOnline();
-    if (isOnline()) void syncEngine.syncNow();
+    if (isOnline()) void seedSequencesFromServer().then(() => syncEngine.syncNow());
   });
   if (IS_DEMO) {
     onSimulatedOfflineChange(() => {
       emitOnline();
-      if (isOnline()) void syncEngine.syncNow();
+      if (isOnline()) void seedSequencesFromServer().then(() => syncEngine.syncNow());
     });
   }
   void syncEngine.start();

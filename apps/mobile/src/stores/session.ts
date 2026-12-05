@@ -1,7 +1,7 @@
 import type { LoginResponse, TokenPair, UserProfile } from '@factory-pulse/contracts';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { syncEngine } from '@/offline';
+import { seedSequencesFromServer } from '@/offline';
 import { api, bindAuth } from '@/services/client';
 import { getDeviceId } from '@/services/device';
 import { AppError } from '@/services/errors';
@@ -65,11 +65,8 @@ export const useSessionStore = defineStore('session', () => {
     user.value = profile;
     tokens.value = pair;
     persist();
-    // Server có thể đã nhận sequence lớn hơn bộ đếm local (cài lại app) → đồng bộ bộ đếm trước khi ghi event mới.
-    await api.sync
-      .status(getDeviceId())
-      .then((s) => syncEngine.seedSequences(s.lastSequenceByJob))
-      .catch(() => undefined);
+    // Đồng bộ bộ đếm sequence với server trước khi ghi event mới (offline thì làm lại khi có mạng).
+    await seedSequencesFromServer(true);
   }
 
   async function logout(): Promise<void> {

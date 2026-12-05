@@ -80,6 +80,17 @@ describe.each(implementations)('%s', (_name, create) => {
   });
 });
 
+describe('KvLocalStore dữ liệu hỏng', () => {
+  it('cất bản gốc sang backup trước khi bắt đầu document mới', async () => {
+    let doc: string | null = '{not json';
+    const backups: string[] = [];
+    const store = new KvLocalStore({ read: () => doc, write: (v) => (doc = v), backup: (raw) => backups.push(raw) });
+    await store.setMeta('k', 1);
+    expect(backups).toEqual(['{not json']);
+    expect(await store.getMeta('k')).toBe(1);
+  });
+});
+
 describe('sql literal', () => {
   it('escape nháy đơn, NULL, boolean; từ chối số không hữu hạn', () => {
     expect(sql("O'Reilly")).toBe("'O''Reilly'");

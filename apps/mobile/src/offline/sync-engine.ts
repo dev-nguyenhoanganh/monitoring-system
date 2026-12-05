@@ -19,6 +19,8 @@ export interface SyncEngineDeps {
   /** Gọi sau mỗi thay đổi của outbox (UI cập nhật badge / màn Đồng bộ). */
   onChange?: () => void;
   batchSize?: number;
+  /** Bộ đếm sequence cũ (nếu có) để migrate khi khởi động. */
+  legacySequences?: () => Record<string, number> | null;
   /** Số event SYNCED giữ lại để xem trên màn Đồng bộ (cũ hơn thì xoá). */
   keepSynced?: number;
 }
@@ -61,6 +63,9 @@ export class SyncEngine {
   /** Mở app: event SYNCING (app bị tắt khi đang gửi) → PENDING. Server idempotent theo eventId nên gửi lại an toàn. */
   async start(): Promise<number> {
     await this.deps.store.init();
+    // Bộ đếm sequence của bản trước (#37, gọi REST trực tiếp) → gộp vào bộ đếm mới, không bắt đầu lại từ 1.
+    const legacy = this.deps.legacySequences?.();
+    if (legacy) await this.seedSequences(legacy);
     const reset = await this.deps.store.resetSyncing();
     this.deps.onChange?.();
     void this.syncNow();
@@ -177,11 +182,13 @@ export class SyncEngine {
   }
 
   /** Event cần gửi lượt này, theo từng stream Job. */
-  private pickBatch(queue: QueueItem[]): QueueItem[] {
+  private pickBatch(queue: QueueItem[], operatorId: string): QueueItem[] {
     const now = this.now();
     const byJob = new Map<string, QueueItem[]>();
     for (const item of queue) {
       if (!UNSYNCED.includes(item.syncStatus)) continue;
+      // PDA dùng chung theo ca: event của người khác chờ chính họ đăng nhập lại, không gửi bằng token của người đang dùng.
+      if (item.operatorId !== operatorId) continue;
       const list = byJob.get(item.jobId) ?? [];
       list.push(item);
       byJob.set(item.jobId, list);
@@ -202,11 +209,12 @@ export class SyncEngine {
   private async runOnce(): Promise<SyncReport> {
     const report: SyncReport = { sent: 0, synced: 0, conflicts: 0, failed: 0 };
     const { store } = this.deps;
-    if (!this.deps.operatorId()) return { ...report, skipped: 'no-session' };
+    const operatorId = this.deps.operatorId();
+    if (!operatorId) return { ...report, skipped: 'no-session' };
     if (!this.deps.isOnline()) return { ...report, skipped: 'offline' };
 
     const batchSize = this.deps.batchSize ?? 50;
-    const candidates = this.pickBatch(await store.listQueue());
+    const candidates = this.pickBatch(await store.listQueue(), operatorId);
     const batch = candidates.slice(0, batchSize);
     // Còn event chưa vào batch này → chạy thêm lượt ngay sau.
     if (candidates.length > batchSize) this.rerun = true;

@@ -166,6 +166,28 @@ describe('SyncEngine.syncNow', () => {
     expect((await store.listQueue()).map((i) => i.jobId)).toEqual(['J2', 'J3']);
   });
 
+  it('không gửi event của operator khác (PDA dùng chung theo ca)', async () => {
+    let user = 'USER-003';
+    let online = false;
+    const { store, engine, sendBatch } = setup(ok, { operatorId: () => user, isOnline: () => online });
+    await store.saveJobs([job('J1')]);
+    await engine.enqueue('J1', 'START');
+    user = 'USER-999';
+    online = true;
+    expect(await engine.syncNow()).toMatchObject({ skipped: 'empty' });
+    expect(sendBatch).not.toHaveBeenCalled();
+    user = 'USER-003';
+    expect(await engine.syncNow()).toMatchObject({ synced: 1 });
+  });
+
+  it('migrate bộ đếm sequence của bản cũ khi khởi động', async () => {
+    const { store, engine } = setup(ok, { isOnline: () => false, legacySequences: () => ({ J1: 4 }) });
+    await engine.start();
+    await store.saveJobs([job('J1')]);
+    await engine.enqueue('J1', 'START');
+    expect((await store.listQueue())[0]!.sequence).toBe(5);
+  });
+
   it('retryFailed đưa FAILED về PENDING và gửi lại', async () => {
     let fail = true;
     const { store, engine } = setup((req) =>
