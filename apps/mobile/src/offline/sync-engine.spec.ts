@@ -59,6 +59,14 @@ describe('SyncEngine.enqueue', () => {
     expect((await store.listQueue()).map((i) => `${i.jobId}#${i.sequence}`)).toEqual(['J1#1', 'J1#2', 'J2#1']);
   });
 
+  it('enqueue gọi chồng nhau (bấm 2 lần) vẫn cấp sequence khác nhau', async () => {
+    const { store, engine } = setup(ok, { isOnline: () => false });
+    await store.saveJobs([job('J1', 'RUNNING')]);
+    const results = await Promise.allSettled([engine.enqueue('J1', 'PAUSE', { reasonCode: 'BREAK' }), engine.enqueue('J1', 'STOP')]);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect((await store.listQueue()).map((i) => `${i.eventType}#${i.sequence}`)).toEqual(['PAUSE#1', 'STOP#2']);
+  });
+
   it('seedSequences lấy max(local, server) để không dùng lại sequence server đã thấy', async () => {
     const { store, engine } = setup(ok, { isOnline: () => false });
     await store.saveJobs([job('J1')]);
@@ -127,6 +135,35 @@ describe('SyncEngine.syncNow', () => {
     await engine.enqueue('J3', 'PAUSE', { reasonCode: 'BREAK' });
     const again = await engine.syncNow();
     expect(again.skipped).toBe('empty');
+  });
+
+  it('lỗi bất ngờ sau khi gửi (ghi storage hỏng) không để event kẹt ở SYNCING', async () => {
+    let online = false;
+    const { store, engine } = setup(ok, { isOnline: () => online });
+    await store.saveJobs([job('J1')]);
+    await engine.enqueue('J1', 'START');
+    // Server đã xử lý xong nhưng ghi kết quả SYNCED xuống máy thì lỗi.
+    const updateQueue = store.updateQueue.bind(store);
+    store.updateQueue = async (patches) => {
+      if (patches.some((p) => p.syncStatus === 'SYNCED')) throw new Error('disk full');
+      return updateQueue(patches);
+    };
+    online = true;
+    await engine.syncNow();
+    expect((await store.listQueue())[0]).toMatchObject({ syncStatus: 'FAILED', retryable: true, lastError: 'disk full' });
+  });
+
+  it('chỉ giữ N event SYNCED mới nhất', async () => {
+    let online = false;
+    const { store, engine, tick } = setup(ok, { isOnline: () => online, keepSynced: 2 });
+    await store.saveJobs([job('J1'), job('J2', 'PENDING', 'MCH-002'), job('J3', 'PENDING', 'MCH-003')]);
+    for (const id of ['J1', 'J2', 'J3']) {
+      await engine.enqueue(id, 'START');
+      tick(1000);
+    }
+    online = true;
+    await engine.syncNow();
+    expect((await store.listQueue()).map((i) => i.jobId)).toEqual(['J2', 'J3']);
   });
 
   it('retryFailed đưa FAILED về PENDING và gửi lại', async () => {

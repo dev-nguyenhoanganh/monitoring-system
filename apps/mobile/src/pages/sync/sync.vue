@@ -95,6 +95,13 @@
       >
         Tự thử lại lúc {{ formatDateTime(new Date(item.nextRetryAt).toISOString()) }} (lần {{ item.attempts }})
       </text>
+      <text
+        v-if="item.syncStatus === 'FAILED' && !item.retryable"
+        class="blocked small"
+        data-testid="blocked-hint"
+      >
+        Không tự thử lại. Các thao tác sau của {{ item.jobId }} đang chờ event này: báo trưởng ca kiểm tra rồi bấm "Thử lại lỗi".
+      </text>
     </view>
   </view>
 </template>
@@ -238,6 +245,10 @@ async function run(fn: () => Promise<unknown>): Promise<void> {
   &.conflict {
     color: $fp-danger;
   }
+}
+.blocked {
+  color: $fp-warning;
+  font-weight: 600;
 }
 .reason {
   font-size: 26rpx;

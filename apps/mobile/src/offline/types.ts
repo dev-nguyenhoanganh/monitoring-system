@@ -47,6 +47,8 @@ export interface LocalStore {
   listQueue(): Promise<QueueItem[]>;
   /** Cập nhật nhiều dòng trong một transaction. */
   updateQueue(patches: QueuePatch[]): Promise<void>;
+  /** Xoá event SYNCED cũ, chỉ giữ `keep` event SYNCED mới nhất (theo thời điểm thao tác). */
+  pruneSynced(keep: number): Promise<number>;
   /** Mở lại app: dòng đang SYNCING (app bị tắt giữa chừng) quay về PENDING. Trả về số dòng. */
   resetSyncing(): Promise<number>;
 

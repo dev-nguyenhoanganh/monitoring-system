@@ -159,6 +159,17 @@ export class SqliteLocalStore implements LocalStore {
     if (statements.length) await this.tx(statements);
   }
 
+  async pruneSynced(keep: number): Promise<number> {
+    const k = Math.max(0, Math.floor(keep));
+    const old = `SELECT q.event_id FROM sync_queue q JOIN local_job_events e ON e.event_id = q.event_id
+      WHERE q.status = 'SYNCED' ORDER BY e.created_at DESC LIMIT -1 OFFSET ${k}`;
+    const rows = await this.select<{ event_id: string }>(old);
+    if (rows.length === 0) return 0;
+    const ids = rows.map((r) => sql(r.event_id)).join(', ');
+    await this.tx([`DELETE FROM sync_queue WHERE event_id IN (${ids})`, `DELETE FROM local_job_events WHERE event_id IN (${ids})`]);
+    return rows.length;
+  }
+
   async resetSyncing(): Promise<number> {
     const rows = await this.select<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_queue WHERE status = 'SYNCING'`);
     await this.tx([`UPDATE sync_queue SET status = 'PENDING', updated_at = ${sql(new Date().toISOString())} WHERE status = 'SYNCING'`]);

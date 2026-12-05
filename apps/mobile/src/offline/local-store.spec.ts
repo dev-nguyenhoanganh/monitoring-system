@@ -67,6 +67,17 @@ describe.each(implementations)('%s', (_name, create) => {
     expect((await store.listJobs()).map((j) => j.id).sort()).toEqual(['JOB-001', 'JOB-009']);
     expect(await store.getMachine('MCH-001')).toBeNull();
   });
+
+  it('pruneSynced chỉ xoá SYNCED cũ, giữ event chưa đồng bộ', async () => {
+    const store = await create();
+    await store.init();
+    for (let i = 1; i <= 4; i++) {
+      await store.recordAction(job('JOB-001'), { ...item(`e${i}`, 'JOB-001', i), timestamp: `2026-12-05T00:0${i}:00Z`, createdAt: `2026-12-05T00:0${i}:00Z` });
+    }
+    await store.updateQueue(['e1', 'e2', 'e3'].map((eventId) => ({ eventId, syncStatus: 'SYNCED' as const })));
+    expect(await store.pruneSynced(1)).toBe(2);
+    expect((await store.listQueue()).map((i) => i.eventId)).toEqual(['e3', 'e4']);
+  });
 });
 
 describe('sql literal', () => {

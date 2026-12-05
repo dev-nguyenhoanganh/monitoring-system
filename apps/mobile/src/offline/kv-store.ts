@@ -103,6 +103,20 @@ export class KvLocalStore implements LocalStore {
     });
   }
 
+  async pruneSynced(keep: number): Promise<number> {
+    return this.mutate((doc) => {
+      const synced = Object.values(doc.local_job_events)
+        .filter((e) => doc.sync_queue[e.eventId]?.syncStatus === 'SYNCED')
+        .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+      const drop = synced.slice(keep);
+      for (const e of drop) {
+        delete doc.sync_queue[e.eventId];
+        delete doc.local_job_events[e.eventId];
+      }
+      return drop.length;
+    });
+  }
+
   async resetSyncing(): Promise<number> {
     return this.mutate((doc) => {
       let n = 0;

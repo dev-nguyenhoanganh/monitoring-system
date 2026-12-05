@@ -19,6 +19,8 @@ export interface SyncEngineDeps {
   /** Gọi sau mỗi thay đổi của outbox (UI cập nhật badge / màn Đồng bộ). */
   onChange?: () => void;
   batchSize?: number;
+  /** Số event SYNCED giữ lại để xem trên màn Đồng bộ (cũ hơn thì xoá). */
+  keepSynced?: number;
 }
 
 export interface SyncReport {
@@ -46,6 +48,8 @@ export const LAST_SYNC_KEY = 'lastSyncedAt';
  */
 export class SyncEngine {
   private running: Promise<SyncReport> | null = null;
+  /** enqueue chạy tuần tự: đọc–tăng–ghi sequence không được xen nhau (bấm 2 lần liên tiếp). */
+  private enqueueChain: Promise<unknown> = Promise.resolve();
   private rerun = false;
   private cancelTimer: (() => void) | null = null;
   private readonly now: () => number;
@@ -76,7 +80,13 @@ export class SyncEngine {
     await this.deps.store.setMeta(SEQ_KEY, merged);
   }
 
-  async enqueue(jobId: string, action: JobAction, extra: { reasonCode?: string; actualQuantity?: number } = {}): Promise<Job> {
+  enqueue(jobId: string, action: JobAction, extra: { reasonCode?: string; actualQuantity?: number } = {}): Promise<Job> {
+    const run = this.enqueueChain.then(() => this.enqueueNow(jobId, action, extra));
+    this.enqueueChain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async enqueueNow(jobId: string, action: JobAction, extra: { reasonCode?: string; actualQuantity?: number }): Promise<Job> {
     const operatorId = this.deps.operatorId();
     if (!operatorId) throw new Error('Chưa đăng nhập');
     const store = this.deps.store;
@@ -136,7 +146,7 @@ export class SyncEngine {
       this.rerun = true;
       return this.running;
     }
-    this.running = this.runOnce().finally(() => {
+    this.running = this.runGuarded().finally(() => {
       this.running = null;
       if (this.rerun) {
         this.rerun = false;
@@ -144,6 +154,26 @@ export class SyncEngine {
       }
     });
     return this.running;
+  }
+
+  /**
+   * Lỗi bất ngờ (ví dụ ghi storage thất bại sau khi server đã xử lý) không được để event kẹt ở SYNCING
+   * tới lần mở app sau: đưa về PENDING (gửi lại an toàn nhờ idempotency) và hẹn lượt kế tiếp.
+   */
+  private async runGuarded(): Promise<SyncReport> {
+    try {
+      return await this.runOnce();
+    } catch (err) {
+      try {
+        const stuck = (await this.deps.store.listQueue()).filter((i) => i.syncStatus === 'SYNCING');
+        await this.deps.store.updateQueue(stuck.map((i) => this.failPatch(i, toAppError(err).message, true)));
+      } catch {
+        /* storage hỏng hẳn: resetSyncing() khi mở app sẽ xử lý */
+      }
+      this.deps.onChange?.();
+      this.scheduleNextRetry();
+      return { sent: 0, synced: 0, conflicts: 0, failed: 0 };
+    }
   }
 
   /** Event cần gửi lượt này, theo từng stream Job. */
@@ -247,6 +277,8 @@ export class SyncEngine {
     }
     await store.updateQueue(patches);
     await store.setMeta(LAST_SYNC_KEY, response.serverTime);
+    // Giữ lịch sử SYNCED vừa đủ để xem lại; outbox không phình theo thời gian dùng app.
+    await store.pruneSynced(this.deps.keepSynced ?? 100);
 
     // CONFLICT: state local đã lệch → lấy lại Job thật từ server (không âm thầm bỏ qua: event vẫn hiện ở màn Đồng bộ).
     for (const jobId of conflictJobs) {
