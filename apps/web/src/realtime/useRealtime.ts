@@ -1,7 +1,7 @@
 import type { ServerEventType, WsChannel } from '@factory-pulse/contracts';
 import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { realtime, realtimeState } from './connection';
-import type { EventMessageOf, ServerEventMessage } from './types';
+import type { EventMessageOf, ServerEventMessage } from '@factory-pulse/realtime';
 
 /**
  * Subscribe một kênh trong vòng đời component/effect scope; tự UNSUBSCRIBE khi unmount.

@@ -12,6 +12,7 @@ Industrial production monitoring system — learning project.
 | Path | What | Phase |
 |---|---|---|
 | `packages/contracts` | Shared TS types (REST, WS, sync) | 0 |
+| `packages/realtime` | Shared WebSocket client (reconnect, heartbeat, dedupe) for web + mobile | 2, 3 |
 | `mock-server` | Node mock REST + WS + sync with chaos modes | 0 |
 | `apps/web` | Vue 3 dashboard | 1, 2, 4 |
 | `apps/mobile` | UniApp Android app | 3 |

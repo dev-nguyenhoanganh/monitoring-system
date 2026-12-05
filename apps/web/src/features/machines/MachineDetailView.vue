@@ -12,7 +12,7 @@ import { ArrowLeft, Refresh } from '@element-plus/icons-vue';
 import { computed, ref, shallowRef, watch } from 'vue';
 import MachineStatusTag from '@/components/MachineStatusTag.vue';
 import { useRealtime, useRealtimeState, useResync, type ServerEventMessage } from '@/realtime';
-import { isFreshSequence } from '@/realtime/dedupe';
+import { isFreshSequence } from '@factory-pulse/realtime';
 import { jobsApi } from '@/services/api/jobs';
 import { machinesApi } from '@/services/api/machines';
 import { toAppError, type AppError } from '@/services/errors';

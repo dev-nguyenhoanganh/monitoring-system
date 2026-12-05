@@ -1,7 +1,6 @@
 import { WS_PATH } from '@factory-pulse/contracts';
 import { readonly, shallowReactive, watch } from 'vue';
-import { RealtimeClient, type WebSocketFactory, type WebSocketLike } from './client';
-import type { RealtimeState } from './types';
+import { RealtimeClient, type RealtimeState, type WebSocketFactory, type WebSocketLike } from '@factory-pulse/realtime';
 
 /** Cầu nối tới auth store, gắn trong `installRealtime` (giống `bindAuth` của http client) để tránh import vòng. */
 interface RealtimeAuthBridge {
