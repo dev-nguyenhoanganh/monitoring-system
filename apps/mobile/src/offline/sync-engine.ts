@@ -101,8 +101,13 @@ export class SyncEngine {
     const timestamp = new Date(this.now()).toISOString();
     const updated = applyLocalAction(job, { action, timestamp, operatorId, ...extra }, await store.listJobs());
 
+    // sequence = max(bộ đếm, sequence lớn nhất còn trong outbox) + 1, và chỉ tăng bộ đếm SAU khi ghi event thành công:
+    // - ghi event lỗi → không tạo "lỗ" sequence (server bắt sequence liên tục, lỗ sẽ chặn cả stream);
+    // - ghi bộ đếm lỗi → lần sau vẫn thấy event trong outbox nên không dùng lại số cũ.
+    // enqueue chạy tuần tự nên không có hai lần đọc cùng lúc.
     const sequences = (await store.getMeta<Record<string, number>>(SEQ_KEY)) ?? {};
-    const sequence = (sequences[jobId] ?? 0) + 1;
+    const inOutbox = (await store.listQueue()).filter((i) => i.jobId === jobId).reduce((max, i) => Math.max(max, i.sequence), 0);
+    const sequence = Math.max(sequences[jobId] ?? 0, inOutbox) + 1;
     const item: QueueItem = {
       eventId: this.deps.newId(),
       deviceId: this.deps.deviceId(),
@@ -123,9 +128,8 @@ export class SyncEngine {
       createdAt: timestamp,
       updatedAt: timestamp,
     };
-    // Sequence tăng trước khi ghi event: nếu ghi event lỗi thì chỉ "bỏ phí" một số, không bao giờ dùng lại số cũ.
-    await store.setMeta(SEQ_KEY, { ...sequences, [jobId]: sequence });
     await store.recordAction(updated, item);
+    await store.setMeta(SEQ_KEY, { ...sequences, [jobId]: sequence }).catch(() => undefined);
     this.deps.onChange?.();
     void this.syncNow();
     return updated;

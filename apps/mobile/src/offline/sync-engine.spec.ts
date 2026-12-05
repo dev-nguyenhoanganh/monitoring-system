@@ -67,6 +67,25 @@ describe('SyncEngine.enqueue', () => {
     expect((await store.listQueue()).map((i) => `${i.eventType}#${i.sequence}`)).toEqual(['PAUSE#1', 'STOP#2']);
   });
 
+  it('ghi event lỗi không tạo lỗ sequence; ghi bộ đếm lỗi không làm dùng lại sequence', async () => {
+    const { store, engine } = setup(ok, { isOnline: () => false });
+    await store.saveJobs([job('J1', 'RUNNING')]);
+    const recordAction = store.recordAction.bind(store);
+    store.recordAction = async () => {
+      throw new Error('disk full');
+    };
+    await expect(engine.enqueue('J1', 'PAUSE', { reasonCode: 'BREAK' })).rejects.toThrow('disk full');
+    store.recordAction = recordAction;
+    const setMeta = store.setMeta.bind(store);
+    store.setMeta = async () => {
+      throw new Error('disk full');
+    };
+    await engine.enqueue('J1', 'PAUSE', { reasonCode: 'BREAK' });
+    store.setMeta = setMeta;
+    await engine.enqueue('J1', 'RESUME');
+    expect((await store.listQueue()).map((i) => i.sequence)).toEqual([1, 2]);
+  });
+
   it('seedSequences lấy max(local, server) để không dùng lại sequence server đã thấy', async () => {
     const { store, engine } = setup(ok, { isOnline: () => false });
     await store.saveJobs([job('J1')]);
