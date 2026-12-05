@@ -70,6 +70,7 @@ Mở lại app: SYNCING → PENDING rồi gửi lại (server idempotent theo ev
 ```
 
 - **Mọi thao tác đi qua outbox, kể cả khi online**: chỉ một đường đi nên không thể sai thứ tự giữa thao tác online và offline.
+- **Dọn outbox**: sau mỗi lượt sync chỉ giữ 100 event SYNCED mới nhất.
 - **Thứ tự trong stream**: chỉ gửi đoạn đầu liên tục các event chưa xong của mỗi Job; event đầu đang chờ backoff thì cả stream chờ.
 - **Lưu trữ**: App dùng `plus.sqlite` (5 bảng theo SRS). H5 không có SQLite nên dùng một document JSON trong storage, cùng interface `LocalStore`; cả hai chạy chung một bộ test (SQLite test bằng `node:sqlite`).
 - **Thử offline trên bản demo**: tab Tài khoản → bật "Giả lập mất mạng". Bản demo giữ mock-server trong bộ nhớ tab, nên **tải lại trang sẽ seed lại dữ liệu server**; kịch bản "khởi động lại app" của FR-08 được kiểm bằng test tự động (`src/offline/fr08.spec.ts`).
@@ -79,7 +80,7 @@ Mở lại app: SYNCING → PENDING rồi gửi lại (server idempotent theo ev
 
 - Token lưu dạng plaintext trong storage của UniApp. Bản thật nên dùng secure storage của Android (Keystore).
 - Quét mã Job chưa có trong danh sách sẽ gọi `GET /jobs/{code}`: đúng với mock (id = code). Backend thật cần endpoint tìm theo code.
-- `sync_queue` chưa dọn các dòng SYNCED cũ.
+- Event FAILED không retry (lỗi dữ liệu/quyền) chặn các thao tác sau của cùng Job cho tới khi được xem và bấm "Thử lại lỗi"; chưa có luồng huỷ event lỗi.
 
 ## Chưa làm
 
