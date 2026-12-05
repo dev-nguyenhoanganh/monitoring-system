@@ -141,6 +141,19 @@ export class SyncEngine {
     return counts;
   }
 
+  /**
+   * Có mạng lại: event FAILED do lỗi mạng (retryable) đến hạn ngay, không đợi hết backoff.
+   * Event FAILED không retryable vẫn chờ người dùng bấm "Thử lại lỗi".
+   */
+  async resumeOnline(): Promise<SyncReport> {
+    const now = this.now();
+    const waiting = (await this.deps.store.listQueue()).filter(
+      (i) => i.syncStatus === 'FAILED' && i.retryable && (i.nextRetryAt ?? 0) > now,
+    );
+    if (waiting.length > 0) await this.deps.store.updateQueue(waiting.map((i) => ({ eventId: i.eventId, nextRetryAt: now })));
+    return this.syncNow();
+  }
+
   /** Đưa FAILED về PENDING (nút "Thử lại" trên màn Đồng bộ) rồi sync ngay. */
   async retryFailed(): Promise<SyncReport> {
     const failed = (await this.deps.store.listQueue()).filter((i) => i.syncStatus === 'FAILED');
@@ -336,6 +349,9 @@ export class SyncEngine {
         return () => clearTimeout(t);
       });
       this.cancelTimer = schedule(() => void this.syncNow(), Math.max(0, next - this.now()));
+    }).catch((e: unknown) => {
+      // Không hẹn được lượt retry (lỗi đọc storage): lượt sync kế tiếp (thao tác mới, có mạng lại) sẽ thử lại.
+      console.warn('[sync] cannot schedule retry', e);
     });
   }
 }

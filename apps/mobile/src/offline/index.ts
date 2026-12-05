@@ -108,12 +108,12 @@ export function startOffline(opts: { operatorId: () => string | null; onChange: 
   uni.onNetworkStatusChange((res) => {
     networkUp = res.isConnected;
     emitOnline();
-    if (isOnline()) void seedSequencesFromServer().then(() => syncEngine.syncNow());
+    if (isOnline()) void seedSequencesFromServer().then(() => syncEngine.resumeOnline());
   });
   if (IS_DEMO) {
     onSimulatedOfflineChange(() => {
       emitOnline();
-      if (isOnline()) void seedSequencesFromServer().then(() => syncEngine.syncNow());
+      if (isOnline()) void seedSequencesFromServer().then(() => syncEngine.resumeOnline());
     });
   }
   void syncEngine.start();
