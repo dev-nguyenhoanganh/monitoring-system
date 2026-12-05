@@ -3,6 +3,7 @@ import { API_BASE_URL, IS_DEMO } from '@/config';
 import { createApi } from './api';
 import { getDeviceId } from './device';
 import { createHttpClient, type AuthBridge } from './http';
+import { isSimulatedOffline } from '@/demo/network';
 import { uniTransport, type Transport } from './transport';
 
 // Bridge được gắn khi session store khởi tạo (tránh import vòng http ↔ Pinia).
@@ -14,9 +15,13 @@ export function bindAuth(next: AuthBridge): void {
 
 // Bản demo: request được trả lời bởi mock chạy trong app. `IS_DEMO` là hằng lúc build
 // → ở build thường nhánh import động này bị loại bỏ, không kéo mock-server vào bundle.
-const transport: Transport = IS_DEMO
+const baseTransport: Transport = IS_DEMO
   ? (req) => import('@/demo').then(({ demoTransport }) => demoTransport(req))
   : uniTransport;
+
+// "Giả lập mất mạng" (màn Tài khoản, chỉ bản demo): request thất bại như khi rớt mạng thật.
+const transport: Transport = (req) =>
+  isSimulatedOffline() ? Promise.resolve({ status: 0, data: null }) : baseTransport(req);
 
 export const http = createHttpClient({
   baseUrl: API_BASE_URL,

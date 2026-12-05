@@ -80,7 +80,8 @@ import { ref } from 'vue';
 import JobCard from '@/components/JobCard.vue';
 import { sortJobs } from '@/features/jobs/job-actions';
 import { api } from '@/services/client';
-import { describeError } from '@/services/errors';
+import { describeError, toAppError } from '@/services/errors';
+import { localStore } from '@/offline';
 import { useJobsStore } from '@/stores/jobs';
 import { requireSession } from '@/stores/session';
 
@@ -108,11 +109,20 @@ async function load(): Promise<void> {
   try {
     const [m, page] = await Promise.all([api.machines.get(machineId.value), api.jobs.list({ machineId: machineId.value, size: 50 })]);
     machine.value = m;
+    void localStore.saveMachine(m); // local_machine_cache: xem được khi offline
     page.items.forEach((j) => jobsStore.upsert(j));
     machineJobs.value = sortJobs(page.items);
     uni.setNavigationBarTitle({ title: `Máy ${m.code}` });
   } catch (e) {
-    error.value = describeError(e);
+    const cached = toAppError(e).isNetwork ? await localStore.getMachine(machineId.value) : null;
+    if (!cached) {
+      error.value = describeError(e);
+      return;
+    }
+    // Offline: thông tin máy lần xem gần nhất + Job của máy có trong bộ nhớ.
+    machine.value = cached;
+    machineJobs.value = sortJobs((await localStore.listJobs()).filter((j) => j.machineId === cached.id));
+    uni.setNavigationBarTitle({ title: `Máy ${cached.code} (offline)` });
   }
 }
 

@@ -46,7 +46,9 @@ App không có proxy như H5 nên phải chỉ rõ địa chỉ mock-server bằ
 | `src/stores/` | Pinia: `session` (đăng nhập, lưu token), `jobs` (Job của tôi, thao tác) |
 | `src/features/jobs/job-actions.ts` | Thao tác hợp lệ theo state machine dùng chung `nextJobStatus` |
 | `src/features/scanner/` | Parse QR / mã thô, chống quét trùng, tra mã → màn hình |
-| `src/demo/` | Transport trả lời bằng router của mock-server (bản demo + test) |
+| `src/demo/` | Transport trả lời bằng router của mock-server (bản demo + test); công tắc giả lập mất mạng |
+| `src/offline/` | Offline-first (FR-08): `LocalStore` (SQLite trên App, JSON storage trên H5), `SyncEngine` (outbox + sync worker) |
+| `src/pages/sync/` | Màn Đồng bộ: số event chờ / lỗi / xung đột, lý do, nút thử lại |
 
 ## Ghi chú thiết kế
 
@@ -56,8 +58,31 @@ App không có proxy như H5 nên phải chỉ rõ địa chỉ mock-server bằ
 - **Scanner** (FR-07): máy quét cứng kiểu keyboard wedge "gõ" mã vào ô đang focus rồi gửi Enter, nên màn Quét mã luôn giữ focus ô nhập. Camera (`uni.scanCode`) chỉ có trên App. Điểm tích hợp SDK của PDA (broadcast intent) là hàm `submit(raw)` trong `pages/scan/scan.vue`: SDK chỉ cần gọi hàm này với nội dung quét được.
 - **Nút to, chữ + ký hiệu**: vùng chạm tối thiểu ~56px cho tay đeo găng; trạng thái Job có ký hiệu (▶, ❚❚, ✓) đi kèm màu.
 
+## Offline-first (FR-08)
+
+```text
+Bấm thao tác ─► validate local (state machine dùng chung + 1 máy chỉ 1 Job RUNNING)
+             ─► 1 transaction: local_jobs + local_job_events + sync_queue (PENDING)   ← outbox
+             ─► UI đổi ngay ─► SyncEngine.syncNow() (nếu có mạng)
+SyncEngine: lấy event theo (jobId, sequence) ─► SYNCING ─► POST /sync/events ─► từng kết quả:
+             SYNCED │ CONFLICT (giữ lại + tải Job từ server) │ FAILED (retryable → backoff 2s…60s)
+Mở lại app: SYNCING → PENDING rồi gửi lại (server idempotent theo eventId → không tạo thao tác trùng)
+```
+
+- **Mọi thao tác đi qua outbox, kể cả khi online**: chỉ một đường đi nên không thể sai thứ tự giữa thao tác online và offline.
+- **Dọn outbox**: sau mỗi lượt sync chỉ giữ 100 event SYNCED mới nhất.
+- **Thứ tự trong stream**: chỉ gửi đoạn đầu liên tục các event chưa xong của mỗi Job; event đầu đang chờ backoff thì cả stream chờ.
+- **Lưu trữ**: App dùng `plus.sqlite` (5 bảng theo SRS). H5 không có SQLite nên dùng một document JSON trong storage, cùng interface `LocalStore`; cả hai chạy chung một bộ test (SQLite test bằng `node:sqlite`).
+- **Thử offline trên bản demo**: tab Tài khoản → bật "Giả lập mất mạng". Bản demo giữ mock-server trong bộ nhớ tab, nên **tải lại trang sẽ seed lại dữ liệu server**; kịch bản "khởi động lại app" của FR-08 được kiểm bằng test tự động (`src/offline/fr08.spec.ts`).
+- Mở rộng trên App: `plus-sqlite-driver.ts` chưa chạy trên thiết bị thật (chưa có thiết bị); câu SQL giống hệt bản đã test bằng `node:sqlite`.
+
+## Giới hạn đã biết (TBD)
+
+- Token lưu dạng plaintext trong storage của UniApp. Bản thật nên dùng secure storage của Android (Keystore).
+- Quét mã Job chưa có trong danh sách sẽ gọi `GET /jobs/{code}`: đúng với mock (id = code). Backend thật cần endpoint tìm theo code.
+- Event FAILED không retry (lỗi dữ liệu/quyền) chặn các thao tác sau của cùng Job cho tới khi được xem và bấm "Thử lại lỗi"; chưa có luồng huỷ event lỗi.
+
 ## Chưa làm
 
-- Offline-first: SQLite outbox + đồng bộ (#38).
 - Nhận cảnh báo Andon realtime (#39).
 - Ký và đóng gói APK.

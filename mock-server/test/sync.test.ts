@@ -48,6 +48,15 @@ describe('sync service (FR-08)', () => {
     expect(store.jobEvents.size).toBe(4);
   });
 
+  it('STOP mang actualQuantity (khi offline Operator vẫn nhập được số lượng); giá trị sai → FAILED không retry', () => {
+    const ok = processSyncBatch(store, bus, { deviceId: DEVICE, events: [ev(1, 'START'), ev(2, 'STOP', { actualQuantity: 321 })] }, ACTOR);
+    expect(ok.map((r) => r.status)).toEqual(['SYNCED', 'SYNCED']);
+    expect(store.jobs.get('JOB-001')!.actualQuantity).toBe(321);
+
+    const bad = processSyncBatch(store, bus, { deviceId: DEVICE, events: [ev(3, 'STOP', { jobId: 'JOB-002', machineId: 'MCH-002', actualQuantity: -1 })] }, ACTOR);
+    expect(bad[0]).toMatchObject({ status: 'FAILED', retryable: false });
+  });
+
   it('thiếu sequence → FAILED (retryable) và chặn các event sau trong cùng stream', () => {
     const results = processSyncBatch(store, bus, { deviceId: DEVICE, events: [ev(1, 'START'), ev(3, 'RESUME'), ev(4, 'STOP')] }, ACTOR);
     expect(results[0]!.status).toBe('SYNCED');

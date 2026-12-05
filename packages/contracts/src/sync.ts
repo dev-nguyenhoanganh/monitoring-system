@@ -17,6 +17,8 @@ export interface SyncEvent {
   /** Thứ tự trong stream (jobId, deviceId), bắt đầu từ 1. */
   sequence: number;
   reasonCode?: string;
+  /** Có thể gửi kèm khi STOP (giống JobActionRequest.actualQuantity). */
+  actualQuantity?: number;
 }
 
 export interface SyncBatchRequest {

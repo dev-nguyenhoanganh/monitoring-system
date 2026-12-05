@@ -75,6 +75,7 @@ import { ref } from 'vue';
 import { IS_DEMO } from '@/config';
 import { describeError } from '@/services/errors';
 import { HOME_PAGE, useSessionStore } from '@/stores/session';
+import { useSyncStore } from '@/stores/sync';
 
 const session = useSessionStore();
 const username = ref('');
@@ -96,6 +97,7 @@ async function submit(): Promise<void> {
   error.value = '';
   try {
     await session.login(username.value.trim(), password.value);
+    useSyncStore().ensureStarted();
     uni.switchTab({ url: HOME_PAGE });
   } catch (e) {
     error.value = describeError(e);
