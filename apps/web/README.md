@@ -59,7 +59,7 @@ src/
     errors.ts             AppError (shape ApiError + HTTP status)
     device.ts             deviceId `WEB-<uuid>` gửi khi login
     api/                  auth, machines, jobs, dashboard
-  realtime/               WebSocket client dùng chung (TS thuần) + composable Vue — xem mục "Realtime"
+  realtime/               Lớp Vue (connection, composable) trên client dùng chung `@factory-pulse/realtime` — xem mục "Realtime"
   demo/                   chỉ có trong bản demo: axios adapter + WebSocket giả nối với mock-server chạy trong tab
   charts/                 ECharts import theo module, useECharts, BaseChart.vue
   stores/machines.ts      Map<machineId, MachineState> realtime cho dashboard
@@ -130,7 +130,7 @@ pnpm web                             # terminal 2
 
 ## Realtime (FR-05, ADR-0002)
 
-Một WebSocket duy nhất cho cả app (`src/realtime/`), mở sau khi đăng nhập và đóng khi đăng xuất/hết phiên (`installRealtime` trong `main.ts`).
+Một WebSocket duy nhất cho cả app (`src/realtime/`, lõi TS thuần ở `packages/realtime`, dùng chung với app mobile), mở sau khi đăng nhập và đóng khi đăng xuất/hết phiên (`installRealtime` trong `main.ts`).
 
 | Cơ chế | Cách làm |
 |---|---|
@@ -176,7 +176,7 @@ const rt = useRealtimeState();
 // Ngoài component: realtime.subscribe(channel, handler) / realtime.on(type, handler) / realtime.onResync(fn) đều trả hàm huỷ.
 ```
 
-Kênh nhận gì (envelope không có tên kênh, client suy ra theo payload — `realtime/channels.ts`):
+Kênh nhận gì (envelope không có tên kênh, client suy ra theo payload — `packages/realtime/src/channels.ts`):
 
 | Kênh | Event |
 |---|---|

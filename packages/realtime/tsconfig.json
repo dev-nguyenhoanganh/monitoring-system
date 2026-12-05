@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Chỉ cần timer (setTimeout) và URL: không phụ thuộc DOM hay Node để chạy được cả trên runtime App của UniApp.
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["src"]
+}

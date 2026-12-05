@@ -4,7 +4,7 @@
 import { createMockCore } from '@factory-pulse/mock-server/core';
 import type { WebSocketFactory } from '@/realtime';
 import { createDemoAdapter } from './axios-adapter';
-import { DemoSocket } from './socket';
+import { DemoSocket } from '@factory-pulse/realtime/demo';
 
 const core = createMockCore();
 

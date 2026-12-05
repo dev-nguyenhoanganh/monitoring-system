@@ -41,6 +41,9 @@ importers:
       '@factory-pulse/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@factory-pulse/realtime':
+        specifier: workspace:*
+        version: link:../../packages/realtime
       axios:
         specifier: ^1.22.0
         version: 1.22.0
@@ -121,6 +124,19 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/realtime:
+    dependencies:
+      '@factory-pulse/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.7)(jsdom@31.0.1)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
 

@@ -1,5 +1,23 @@
-import type { Hub, HubConnection, HubSocket } from '@factory-pulse/mock-server/core';
-import type { WebSocketLike } from '@/realtime';
+// Khai báo lại tối thiểu phía Hub (cùng shape với `@factory-pulse/mock-server/core`, TypeScript so theo cấu trúc)
+// thay vì import type: kéo type của mock-server vào sẽ kéo cả type Node, trong khi package này phải chạy được trên UniApp.
+export interface HubSocket {
+  isOpen(): boolean;
+  send(data: string): void;
+  close(code: number, reason: string): void;
+  terminate(): void;
+  ping(): void;
+}
+
+export interface HubConnection {
+  receive(raw: string): void;
+  pong(): void;
+  closed(): void;
+}
+
+export interface HubLike {
+  connect(ws: HubSocket, token: string | null): HubConnection | null;
+}
+import type { WebSocketLike } from './client';
 
 const CONNECTING = 0;
 const OPEN = 1;
@@ -21,7 +39,7 @@ export class DemoSocket implements WebSocketLike {
   onerror: WebSocketLike['onerror'] = null;
   private connection: HubConnection | null = null;
 
-  constructor(url: string, hub: Pick<Hub, 'connect'>) {
+  constructor(url: string, hub: HubLike) {
     const token = new URL(url, 'http://localhost').searchParams.get('token');
     later(() => {
       if (this.readyState !== CONNECTING) return; // client đã close() trước khi "kết nối" xong

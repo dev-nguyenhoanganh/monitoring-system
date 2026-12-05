@@ -2,7 +2,7 @@ import type { Machine, MachineStatusChangedPayload, MachineTelemetry, WsChannel 
 import { defineStore } from 'pinia';
 import { computed, markRaw, onScopeDispose, ref, shallowReactive, shallowRef } from 'vue';
 import { realtime, type ServerEventMessage } from '@/realtime';
-import { isFreshSequence } from '@/realtime/dedupe';
+import { isFreshSequence } from '@factory-pulse/realtime';
 import { machinesApi } from '@/services/api/machines';
 import { toAppError, type AppError } from '@/services/errors';
 import { useAuthStore } from './auth';

@@ -29,6 +29,7 @@ Issue template: `.github/ISSUE_TEMPLATE/`. PR template: `.github/PULL_REQUEST_TE
 | Path | Nội dung |
 |---|---|
 | `packages/contracts` | Type dùng chung (REST, WebSocket, sync) — nguồn sự thật cho API |
+| `packages/realtime` | WebSocket client TS thuần (reconnect, heartbeat, dedupe) dùng chung cho web và mobile |
 | `mock-server` | Mock REST + WebSocket + sync có chaos mode |
 | `apps/web` | Web dashboard Vue 3 |
 | `apps/mobile` | App UniApp (chưa làm) |

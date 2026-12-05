@@ -5,7 +5,7 @@ import { RealtimeClient, type ServerEventMessage } from '@/realtime';
 import { AppError } from '@/services/errors';
 import { createHttpClient } from '@/services/http-client';
 import { createDemoAdapter } from './axios-adapter';
-import { DemoSocket } from './socket';
+import { DemoSocket } from '@factory-pulse/realtime/demo';
 
 // Bản demo: http client và realtime client thật, chỉ transport được thay bằng mock-server trong cùng tiến trình.
 const core = createMockCore({ seed: 42, machineCount: 10, simulate: false });
