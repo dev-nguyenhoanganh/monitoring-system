@@ -1,3 +1,5 @@
+import type { WebSocketLike } from './client';
+
 // Khai báo lại tối thiểu phía Hub (cùng shape với `@factory-pulse/mock-server/core`, TypeScript so theo cấu trúc)
 // thay vì import type: kéo type của mock-server vào sẽ kéo cả type Node, trong khi package này phải chạy được trên UniApp.
 export interface HubSocket {
@@ -17,7 +19,6 @@ export interface HubConnection {
 export interface HubLike {
   connect(ws: HubSocket, token: string | null): HubConnection | null;
 }
-import type { WebSocketLike } from './client';
 
 const CONNECTING = 0;
 const OPEN = 1;

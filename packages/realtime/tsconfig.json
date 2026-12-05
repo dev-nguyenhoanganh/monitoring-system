@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Chỉ cần timer (setTimeout) và URL: không phụ thuộc DOM hay Node để chạy được cả trên runtime App của UniApp.
+    // Cần type của setTimeout, URL và WebSocket (mặc định của createSocket trên trình duyệt) nên vẫn có lib DOM.
+    // Code KHÔNG được gọi API DOM khác (window, document): runtime App của UniApp không có; nơi dùng truyền createSocket.
     "lib": ["ES2022", "DOM"]
   },
   "include": ["src"]
