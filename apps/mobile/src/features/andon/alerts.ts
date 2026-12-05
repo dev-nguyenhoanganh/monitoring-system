@@ -51,6 +51,7 @@ export interface LoadOptions {
  * - Máy không thuộc `machineIds` bị bỏ qua (phòng khi server gửi rộng hơn quyền). Không có danh sách máy
  *   thì không nhận gì (fail-closed): app chỉ dành cho Operator, mà Operator luôn có `assignedMachineIds`.
  * - Sự kiện/snapshot cũ đến muộn không được kéo trạng thái lùi (RESOLVED không quay lại OPEN).
+ * - Giới hạn: snapshot lấy tối đa 100 cảnh báo; cảnh báo cũ hơn ngoài trang đầu sẽ rời feed ở lần resync.
  */
 export class AlertFeed {
   private alerts = new Map<string, AndonAlert>();
@@ -92,7 +93,7 @@ export class AlertFeed {
     if (!this.mine(alert)) return;
     const known = this.alerts.has(alert.id);
     const kept = this.merge(alert);
-    if (type === 'ANDON_ALERT_CREATED' && !known && isActive(kept)) {
+    if (type === 'ANDON_ALERT_CREATED' && !known && kept.status === 'OPEN') {
       this.unseen.add(kept.id);
       this.onNew(kept);
     }

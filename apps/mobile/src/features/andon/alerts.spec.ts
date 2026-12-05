@@ -87,6 +87,8 @@ describe('AlertFeed – review #44', () => {
     feed.apply('ANDON_ALERT_CREATED', alert('k'));
     feed.apply('ANDON_ALERT_ACKNOWLEDGED', alert('k', { status: 'ACKNOWLEDGED' }));
     feed.load([alert('k')], { notify: true }); // snapshot REST cũ
+    feed.apply('ANDON_ALERT_CREATED', alert('late', { status: 'ACKNOWLEDGED' }));
+    expect(onNew).toHaveBeenCalledTimes(1); // chỉ 'k'; 'late' đã được tiếp nhận nên không rung
     expect(feed.snapshot().alerts[0]).toMatchObject({ id: 'k', status: 'ACKNOWLEDGED' });
   });
 });

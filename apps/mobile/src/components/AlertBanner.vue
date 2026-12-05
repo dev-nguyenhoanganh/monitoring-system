@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { onShow } from '@dcloudio/uni-app';
 import { computed } from 'vue';
 import { SEVERITY_META } from '@/features/andon/alerts';
 import { useAndonStore } from '@/stores/andon';
@@ -34,6 +35,9 @@ import { useAndonStore } from '@/stores/andon';
 // Banner nổi trên đầu trang khi có cảnh báo mới (UniApp không có layout chung → mỗi trang chính đặt một bản).
 const andon = useAndonStore();
 const meta = computed(() => SEVERITY_META[andon.banner?.severity ?? 'INFO']);
+
+// setTabBarBadge thất bại khi đang ở trang không có tabBar (Login) → mỗi lần trang hiện lại thì đặt lại badge.
+onShow(() => andon.updateBadge());
 
 function open(): void {
   andon.dismissBanner();
