@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <AlertBanner />
     <view
       v-if="!machine"
       class="empty"
@@ -77,6 +78,7 @@
 import type { Job, Machine, MachineStatus } from '@factory-pulse/contracts';
 import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import { ref } from 'vue';
+import AlertBanner from '@/components/AlertBanner.vue';
 import JobCard from '@/components/JobCard.vue';
 import { sortJobs } from '@/features/jobs/job-actions';
 import { api } from '@/services/client';

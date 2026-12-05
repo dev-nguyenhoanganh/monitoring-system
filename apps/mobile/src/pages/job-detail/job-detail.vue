@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <AlertBanner />
     <view
       v-if="!job && loading"
       class="empty"
@@ -173,6 +174,7 @@
 import type { Job, JobAction } from '@factory-pulse/contracts';
 import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import { computed, ref } from 'vue';
+import AlertBanner from '@/components/AlertBanner.vue';
 import BottomSheet from '@/components/BottomSheet.vue';
 import JobStatusBadge from '@/components/JobStatusBadge.vue';
 import SyncBar from '@/components/SyncBar.vue';

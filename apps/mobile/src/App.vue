@@ -2,12 +2,16 @@
 import { onLaunch, onShow } from '@dcloudio/uni-app';
 import { IS_DEMO } from '@/config';
 import { useSessionStore } from '@/stores/session';
+import { useAndonStore } from '@/stores/andon';
 import { useSyncStore } from '@/stores/sync';
 
 onLaunch(() => {
   if (IS_DEMO) console.info('[FactoryPulse] Bản demo: mock-server chạy ngay trong app');
   // Mở lại app (kể cả sau khi bị kill): event SYNCING → PENDING rồi gửi lại (FR-08).
-  if (useSessionStore().isLoggedIn) useSyncStore().ensureStarted();
+  if (useSessionStore().isLoggedIn) {
+    useSyncStore().ensureStarted();
+    void useAndonStore().start();
+  }
 });
 
 // App quay lại foreground: thử gửi luôn, không chờ lượt retry.

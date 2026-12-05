@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <AlertBanner />
     <view class="card">
       <text class="title">
         Quét mã máy hoặc mã Job
@@ -92,6 +93,7 @@
 <script setup lang="ts">
 import { onHide, onShow } from '@dcloudio/uni-app';
 import { ref } from 'vue';
+import AlertBanner from '@/components/AlertBanner.vue';
 import { IS_DEMO } from '@/config';
 import { parseScan } from '@/features/scanner/parse';
 import { resolveScan, targetUrl } from '@/features/scanner/resolve';

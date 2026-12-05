@@ -1,5 +1,6 @@
 <template>
   <view class="page">
+    <AlertBanner />
     <view class="card summary">
       <view
         class="net"
@@ -110,6 +111,7 @@
 import type { SyncStatus } from '@factory-pulse/contracts';
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import { computed, ref } from 'vue';
+import AlertBanner from '@/components/AlertBanner.vue';
 import { ACTION_LABEL } from '@/features/jobs/job-actions';
 import { describeError } from '@/services/errors';
 import { requireSession } from '@/stores/session';

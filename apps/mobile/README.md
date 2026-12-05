@@ -78,6 +78,13 @@ Mở lại app: SYNCING → PENDING rồi gửi lại (server idempotent theo ev
 - **Thử offline trên bản demo**: tab Tài khoản → bật "Giả lập mất mạng". Bản demo giữ mock-server trong bộ nhớ tab, nên **tải lại trang sẽ seed lại dữ liệu server**; kịch bản "khởi động lại app" của FR-08 được kiểm bằng test tự động (`src/offline/fr08.spec.ts`).
 - Mở rộng trên App: `plus-sqlite-driver.ts` chưa chạy trên thiết bị thật (chưa có thiết bị); câu SQL giống hệt bản đã test bằng `node:sqlite`.
 
+## Cảnh báo Andon (#39)
+
+- `realtime/uni-socket.ts` bọc `uni.connectSocket` thành socket cho `RealtimeClient` của `@factory-pulse/realtime` (dùng chung với web): reconnect, heartbeat, dedupe giống web.
+- Store `andon` subscribe kênh `factory:{id}`; server chỉ gửi cảnh báo của máy Operator được giao, client lọc thêm một lần (không có danh sách máy thì không nhận gì).
+- Cảnh báo mới: banner trên mọi trang (tự ẩn sau 8 giây), badge ở tab "Cảnh báo", rung trên App (CRITICAL rung dài). Cảnh báo lỡ lúc mất kết nối được báo khi kết nối lại (snapshot REST sau resync).
+- CRITICAL phân biệt không chỉ bằng màu: ký hiệu ‼, nhãn in hoa, viền đôi, banner sọc.
+
 ## Giới hạn đã biết (TBD)
 
 - Token lưu dạng plaintext trong storage của UniApp. Bản thật nên dùng secure storage của Android (Keystore).
@@ -86,5 +93,4 @@ Mở lại app: SYNCING → PENDING rồi gửi lại (server idempotent theo ev
 
 ## Chưa làm
 
-- Nhận cảnh báo Andon realtime (#39).
 - Ký và đóng gói APK.
