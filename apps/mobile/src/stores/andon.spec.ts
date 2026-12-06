@@ -17,7 +17,8 @@ vi.mock('@/services/client', () => ({
     andon: {
       list: async (q: { status?: string }) => {
         h.queries.push(q);
-        return { items: (h.items as Array<{ status: string }>).filter((a) => !q.status || a.status === q.status) };
+        const items = (h.items as Array<{ status: string }>).filter((a) => !q.status || a.status === q.status);
+        return { items, total: items.length };
       },
     },
   },
@@ -113,7 +114,7 @@ describe('useAndonStore', () => {
     const andon = useAndonStore();
     h.items = [alert('o'), alert('a', { status: 'ACKNOWLEDGED' }), alert('r', { status: 'RESOLVED' })];
     await andon.start();
-    expect(h.queries.map((q) => q.status).sort()).toEqual(['ACKNOWLEDGED', 'OPEN']);
+    expect(h.queries.map((q) => q.status)).toEqual(['OPEN', 'ACKNOWLEDGED']); // tuần tự, OPEN trước
     expect(andon.alerts.map((a) => a.id).sort()).toEqual(['a', 'o']);
   });
 });

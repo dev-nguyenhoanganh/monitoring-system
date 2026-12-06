@@ -80,12 +80,17 @@ export const useAndonStore = defineStore('andon', () => {
     const gen = generation;
     try {
       // Chỉ lấy cảnh báo còn hiệu lực: RESOLVED (ngày càng nhiều) không chiếm chỗ trong trang đầu.
-      const pages = await Promise.all(
-        ACTIVE_STATUSES.map((status) => api.andon.list({ status, size: SNAPSHOT_SIZE })),
-      );
+      // Tuần tự OPEN rồi ACKNOWLEDGED: cảnh báo đổi OPEN → ACKNOWLEDGED giữa hai request vẫn nằm trong
+      // request sau (chạy song song thì có thể lọt cả hai).
+      const items: AndonAlert[] = [];
+      for (const status of ACTIVE_STATUSES) {
+        const page = await api.andon.list({ status, size: SNAPSHOT_SIZE });
+        if (page.items.length < page.total) console.warn(`[andon] snapshot ${status}: ${page.items.length}/${page.total}`);
+        items.push(...page.items);
+      }
       // Đã đăng xuất (hoặc đăng nhập lại) trong lúc chờ → bỏ kết quả của phiên cũ.
       if (!started || gen !== generation) return;
-      feed.load(pages.flatMap((p) => p.items), { notify: Boolean(options.fromResync) && loadedOnce });
+      feed.load(items, { notify: Boolean(options.fromResync) && loadedOnce });
       loadedOnce = true;
       sync();
     } catch (e) {
