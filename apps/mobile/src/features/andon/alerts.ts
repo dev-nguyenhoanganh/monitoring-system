@@ -51,7 +51,7 @@ export interface LoadOptions {
  * - Máy không thuộc `machineIds` bị bỏ qua (phòng khi server gửi rộng hơn quyền). Không có danh sách máy
  *   thì không nhận gì (fail-closed): app chỉ dành cho Operator, mà Operator luôn có `assignedMachineIds`.
  * - Sự kiện/snapshot cũ đến muộn không được kéo trạng thái lùi (RESOLVED không quay lại OPEN).
- * - Giới hạn: snapshot lấy tối đa 100 cảnh báo; cảnh báo cũ hơn ngoài trang đầu sẽ rời feed ở lần resync.
+ * - Snapshot chỉ gồm cảnh báo còn hiệu lực (store lọc `status` khi gọi API), tối đa 100 mỗi trạng thái.
  */
 export class AlertFeed {
   private alerts = new Map<string, AndonAlert>();
