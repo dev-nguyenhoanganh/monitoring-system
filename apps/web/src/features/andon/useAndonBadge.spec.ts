@@ -118,4 +118,19 @@ describe('useAndonBadge', () => {
     expect(rt.handlers.size).toBe(0);
     scope.stop();
   });
+
+  it('điện thoại (≤ 640px): chỉ giữ 1 notification mới nhất', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    login(['SUPERVISOR']);
+    const scope = effectScope();
+    scope.run(() => useAndonBadge());
+    const h = rt.handlers.get('factory:FAC-001')!;
+    h(created(alert('P1', { severity: 'CRITICAL' })));
+    h(created(alert('P2', { severity: 'CRITICAL' })));
+    expect(notes.list).toHaveLength(2);
+    expect(notes.list[0]!.close).toHaveBeenCalledTimes(1);
+    expect(notes.list[1]!.close).not.toHaveBeenCalled();
+    scope.stop();
+    vi.unstubAllGlobals();
+  });
 });
