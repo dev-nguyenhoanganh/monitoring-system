@@ -80,7 +80,7 @@ Mọi thao tác Job được ghi vào hàng đợi trên máy (outbox) trước,
 | ![Banner cảnh báo](images/m12-banner.png) | ![Danh sách cảnh báo](images/m13-alerts.png) |
 
 - App nhận cảnh báo realtime (WebSocket) của **các máy được giao cho bạn**. Máy khác không hiện.
-- Cảnh báo mới hiện **banner** trên đầu trang (tự ẩn sau 8 giây, bấm để mở tab Cảnh báo), tăng **badge** ở tab Cảnh báo, và **rung** trên App (NGHIÊM TRỌNG rung dài).
+- Cảnh báo mới hiện **banner** trên đầu trang (tự ẩn sau 8 giây, bấm để mở tab Cảnh báo; khi đang ở tab Cảnh báo thì không hiện banner vì cảnh báo mới đã nằm đầu danh sách), tăng **badge** ở tab Cảnh báo, và **rung** trên App (NGHIÊM TRỌNG rung dài).
 - Mức NGHIÊM TRỌNG nhận ra được kể cả khi không phân biệt màu: ký hiệu ‼, chữ in hoa, viền đôi, banner sọc.
 - Tab Cảnh báo liệt kê cảnh báo còn hiệu lực: chưa xử lý lên đầu, nghiêm trọng trước. Mở tab này thì badge về 0.
 - Mất kết nối rồi kết nối lại: app tải lại danh sách và báo cả cảnh báo mới phát sinh trong lúc mất kết nối.

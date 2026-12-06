@@ -1,6 +1,5 @@
 <template>
   <view class="page">
-    <AlertBanner />
     <view
       class="conn"
       :class="andon.connection.status"
@@ -57,7 +56,6 @@
 import type { RealtimeStatus } from '@factory-pulse/realtime';
 import { onHide, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app';
 import { ref } from 'vue';
-import AlertBanner from '@/components/AlertBanner.vue';
 import { ALERT_STATUS_LABEL, SEVERITY_META } from '@/features/andon/alerts';
 import { useAndonStore } from '@/stores/andon';
 import { requireSession } from '@/stores/session';

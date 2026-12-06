@@ -49,9 +49,12 @@ export const useAndonStore = defineStore('andon', () => {
   }
 
   function notify(alert: AndonAlert): void {
-    banner.value = alert;
-    if (bannerTimer) clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(() => (banner.value = null), 8000);
+    // Đang xem tab Cảnh báo: cảnh báo mới đã nằm đầu danh sách, banner chỉ che nó. Vẫn rung.
+    if (!viewing) {
+      banner.value = alert;
+      if (bannerTimer) clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => (banner.value = null), 8000);
+    }
     // #ifdef APP-PLUS
     // Rung để Operator đang đeo găng / không nhìn màn hình vẫn biết. CRITICAL rung dài.
     if (alert.severity === 'CRITICAL') uni.vibrateLong({});
@@ -155,7 +158,10 @@ export const useAndonStore = defineStore('andon', () => {
 
   function setViewing(value: boolean): void {
     viewing = value;
-    if (value) markAllSeen();
+    if (value) {
+      markAllSeen();
+      dismissBanner();
+    }
   }
 
   return { alerts, unseen, banner, connection, error, start, stop, refresh, markAllSeen, setViewing, dismissBanner, updateBadge };

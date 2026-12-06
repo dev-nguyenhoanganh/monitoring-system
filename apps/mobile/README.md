@@ -82,7 +82,7 @@ Mở lại app: SYNCING → PENDING rồi gửi lại (server idempotent theo ev
 
 - `realtime/uni-socket.ts` bọc `uni.connectSocket` thành socket cho `RealtimeClient` của `@factory-pulse/realtime` (dùng chung với web): reconnect, heartbeat, dedupe giống web.
 - Store `andon` subscribe kênh `factory:{id}`; server chỉ gửi cảnh báo của máy Operator được giao, client lọc thêm một lần (không có danh sách máy thì không nhận gì).
-- Cảnh báo mới: banner trên mọi trang (tự ẩn sau 8 giây), badge ở tab "Cảnh báo", rung trên App (CRITICAL rung dài). Cảnh báo lỡ lúc mất kết nối được báo khi kết nối lại (snapshot REST sau resync).
+- Cảnh báo mới: banner trên mọi trang trừ tab Cảnh báo (tự ẩn sau 8 giây), badge ở tab "Cảnh báo", rung trên App (CRITICAL rung dài). Cảnh báo lỡ lúc mất kết nối được báo khi kết nối lại (snapshot REST sau resync).
 - CRITICAL phân biệt không chỉ bằng màu: ký hiệu ‼, nhãn in hoa, viền đôi, banner sọc.
 
 ## Giới hạn đã biết (TBD)

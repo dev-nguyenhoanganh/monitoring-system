@@ -85,4 +85,17 @@ describe('useAndonStore', () => {
     expect(andon.alerts).toEqual([]);
     expect(andon.unseen).toEqual([]);
   });
+
+  it('đang xem tab Cảnh báo thì không bật banner; mở tab thì banner đang hiện được đóng', async () => {
+    const andon = useAndonStore();
+    await andon.start();
+    h.handlers.get('ANDON_ALERT_CREATED')!({ payload: alert('n1') });
+    expect(andon.banner?.id).toBe('n1');
+    andon.setViewing(true);
+    expect(andon.banner).toBeNull();
+    h.handlers.get('ANDON_ALERT_CREATED')!({ payload: alert('n2') });
+    expect(andon.banner).toBeNull();
+    expect(andon.alerts.map((a) => a.id)).toContain('n2');
+  });
 });
+
