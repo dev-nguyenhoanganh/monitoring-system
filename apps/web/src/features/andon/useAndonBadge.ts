@@ -2,6 +2,7 @@ import type { AndonAlert, WsChannel } from '@factory-pulse/contracts';
 import { ElNotification } from 'element-plus';
 import { computed, onScopeDispose, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useIsPhone } from '@/composables/useMediaQuery';
 import { usePolling } from '@/composables/usePolling';
 import { realtime } from '@/realtime';
 import { hasAnyRole } from '@/router/access';
@@ -13,6 +14,8 @@ import { SEVERITY_META } from './andon';
 const SAFETY_POLL_MS = 60_000;
 /** Simulator có thể sinh nhiều alert liên tiếp: chỉ giữ tối đa chừng này notification trên màn hình. */
 const MAX_NOTIFICATIONS = 3;
+/** Điện thoại: một notification (~330×90px) đã chiếm phần lớn chiều ngang; badge menu vẫn báo tổng số. */
+const MAX_NOTIFICATIONS_PHONE = 1;
 
 /**
  * Badge số alert OPEN trên menu Andon + nhận realtime Andon cho cả app. Gọi một lần trong AppLayout.
@@ -25,6 +28,7 @@ export function useAndonBadge() {
   const andon = useAndonStore();
   const router = useRouter();
   const enabled = computed(() => hasAnyRole(auth.roles, ['ADMIN', 'SUPERVISOR']));
+  const isPhone = useIsPhone();
 
   const shown: Array<{ close: () => void }> = [];
   const notified = new Set<string>();
@@ -75,7 +79,8 @@ export function useAndonBadge() {
   function notifyNew(alert: AndonAlert) {
     notified.add(alert.id);
     const meta = SEVERITY_META[alert.severity];
-    while (shown.length >= MAX_NOTIFICATIONS) shown.shift()?.close();
+    const max = isPhone.value ? MAX_NOTIFICATIONS_PHONE : MAX_NOTIFICATIONS;
+    while (shown.length >= max) shown.shift()?.close();
     const handle = ElNotification({
       title: `Andon ${meta.label.toLowerCase()} · ${alert.machineId}`,
       message: alert.message,

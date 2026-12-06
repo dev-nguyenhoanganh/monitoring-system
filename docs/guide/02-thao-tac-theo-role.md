@@ -90,7 +90,7 @@ Cảnh báo Andon do máy sinh ra (máy dừng, mất tín hiệu, nhiệt độ
 ![Danh sách Andon và notification](images/06-andon-list.png)
 
 - **Badge đỏ** cạnh menu Andon là số cảnh báo đang mở; cập nhật realtime ở mọi trang.
-- **Cảnh báo mới** hiện notification ở góc phải dưới (tối đa 3 cái cùng lúc). Mức Nghiêm trọng giữ đến khi bạn đóng; mức khác tự tắt sau 6 giây. Bấm notification để mở trang Andon.
+- **Cảnh báo mới** hiện notification ở góc phải dưới (tối đa 3 cái cùng lúc; trên điện thoại chỉ 1 cái mới nhất để không che màn hình). Mức Nghiêm trọng giữ đến khi bạn đóng; mức khác tự tắt sau 6 giây. Bấm notification để mở trang Andon.
 - Mức độ hiển thị bằng biểu tượng + chữ + màu (không chỉ dựa vào màu): Nghiêm trọng (×), Cảnh báo (!), Thông tin (i).
 - Lọc theo trạng thái (Tất cả / Mới / Đã xác nhận / Đã xử lý) và mức độ. Cảnh báo mới xuất hiện đầu danh sách khi đang ở trang 1.
 
