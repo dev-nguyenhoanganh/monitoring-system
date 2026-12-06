@@ -69,7 +69,7 @@ Mọi thao tác Job được ghi vào hàng đợi trên máy (outbox) trước,
 - Thanh đồng bộ trên các trang cho biết số thao tác đang chờ gửi. Bấm vào để mở màn **Đồng bộ**.
 - Màn Đồng bộ đếm: **Chờ gửi**, **Lỗi**, **Xung đột**, **Đã đồng bộ**, và liệt kê từng thao tác trên máy này.
 - **Xung đột** (CONFLICT): Job đã bị đổi ở nơi khác (ví dụ trên web). App giữ lại thao tác để xem lý do và tải trạng thái mới nhất của Job từ server.
-- **Lỗi** có thể thử lại (mạng, server 5xx) được tự gửi lại với thời gian chờ tăng dần (2 giây đến 60 giây). Lỗi dữ liệu hoặc quyền thì chờ bạn xem và bấm **Thử lại lỗi**; trong lúc đó các thao tác sau của cùng Job phải chờ.
+- **Lỗi** có thể thử lại (mất mạng, server 5xx, quá tải 429, timeout 408) được tự gửi lại với thời gian chờ tăng dần (2 giây đến 60 giây). Lỗi dữ liệu hoặc quyền thì chờ bạn xem và bấm **Thử lại lỗi**; trong lúc đó các thao tác sau của cùng Job phải chờ.
 - Server chống trùng theo mã sự kiện, nên gửi lại sau khi tắt app giữa chừng không tạo thao tác trùng.
 - Trên bản demo: tab **Tài khoản** → bật **Giả lập mất mạng**. Tải lại trang demo sẽ tạo lại dữ liệu server giả lập.
 

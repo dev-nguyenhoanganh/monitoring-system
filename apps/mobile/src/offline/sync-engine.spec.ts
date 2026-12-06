@@ -4,7 +4,7 @@ import { AppError } from '@/services/errors';
 import { backoffMs } from './backoff';
 import { KvLocalStore } from './kv-store';
 import { LocalActionError } from './local-apply';
-import { SyncEngine, mergeServerJobs, type SyncEngineDeps } from './sync-engine';
+import { SyncEngine, isTransientStatus, mergeServerJobs, type SyncEngineDeps } from './sync-engine';
 
 const job = (id: string, status: Job['status'] = 'PENDING', machineId = 'MCH-001'): Job => ({
   id, code: id, machineId, operatorId: null, productCode: 'P', plannedQuantity: 10, actualQuantity: 0,
@@ -299,6 +299,28 @@ describe('SyncEngine.syncNow', () => {
     await p;
     await new Promise((r) => setTimeout(r, 0));
     expect(sendBatch.mock.calls.flatMap((c) => c[0].events)).toHaveLength(1);
+  });
+});
+
+describe('isTransientStatus', () => {
+  it('mạng, 408, 429, 5xx là tạm thời; 400/403/404/409 thì không', () => {
+    expect([0, 408, 429, 500, 503].map(isTransientStatus)).toEqual([true, true, true, true, true]);
+    expect([400, 403, 404, 409, 422].map(isTransientStatus)).toEqual([false, false, false, false, false]);
+  });
+
+  it('429 khi gửi batch → FAILED retryable, tự gửi lại khi tới giờ', async () => {
+    let limited = true;
+    const { store, engine, tick } = setup((req) => {
+      if (limited) throw new AppError({ code: 'INTERNAL_ERROR', message: 'too many', status: 429 });
+      return ok(req);
+    });
+    await store.saveJobs([job('J1')]);
+    await engine.enqueue('J1', 'START');
+    await engine.syncNow();
+    expect((await store.listQueue())[0]).toMatchObject({ syncStatus: 'FAILED', retryable: true });
+    limited = false;
+    tick(5000);
+    expect(await engine.syncNow()).toMatchObject({ synced: 1 });
   });
 });
 
