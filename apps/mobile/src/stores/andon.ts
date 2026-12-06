@@ -10,6 +10,11 @@ import { useSessionStore } from './session';
 /** Vị trí tab "Cảnh báo" trong pages.json (badge số cảnh báo chưa xem). */
 export const ALERTS_TAB_INDEX = 1;
 
+/** Trạng thái còn hiệu lực mà Operator cần thấy (xem `isActive`). */
+const ACTIVE_STATUSES = ['OPEN', 'ACKNOWLEDGED'] as const satisfies readonly AndonAlert['status'][];
+/** Mỗi trạng thái một trang; 10 máy của một Operator hiếm khi có hơn chừng này cảnh báo cùng mở. */
+const SNAPSHOT_SIZE = 100;
+
 /**
  * Cảnh báo Andon cho Operator (SRS 3.2 "Nhận cảnh báo", ROADMAP Phase 4 "notification trên mobile").
  * REST lấy snapshot, WebSocket đẩy cảnh báo mới; mất kết nối thì RealtimeClient tự kết nối lại và phát resync.
@@ -74,10 +79,18 @@ export const useAndonStore = defineStore('andon', () => {
     error.value = '';
     const gen = generation;
     try {
-      const page = await api.andon.list({ size: 100 });
+      // Chỉ lấy cảnh báo còn hiệu lực: RESOLVED (ngày càng nhiều) không chiếm chỗ trong trang đầu.
+      // Tuần tự OPEN rồi ACKNOWLEDGED: cảnh báo đổi OPEN → ACKNOWLEDGED giữa hai request vẫn nằm trong
+      // request sau (chạy song song thì có thể lọt cả hai).
+      const items: AndonAlert[] = [];
+      for (const status of ACTIVE_STATUSES) {
+        const page = await api.andon.list({ status, size: SNAPSHOT_SIZE });
+        if (page.items.length < page.total) console.warn(`[andon] snapshot ${status}: ${page.items.length}/${page.total}`);
+        items.push(...page.items);
+      }
       // Đã đăng xuất (hoặc đăng nhập lại) trong lúc chờ → bỏ kết quả của phiên cũ.
       if (!started || gen !== generation) return;
-      feed.load(page.items, { notify: Boolean(options.fromResync) && loadedOnce });
+      feed.load(items, { notify: Boolean(options.fromResync) && loadedOnce });
       loadedOnce = true;
       sync();
     } catch (e) {

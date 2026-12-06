@@ -6,12 +6,23 @@ import { reactive } from 'vue';
 // Store andon phụ thuộc uni + realtime + API: thay bằng bản giả để kiểm vòng đời và quy tắc báo.
 const h = vi.hoisted(() => ({
   items: [] as unknown[],
+  queries: [] as Array<{ status?: string }>,
   resync: [] as Array<() => void>,
   handlers: new Map<string, (msg: { payload: unknown }) => void>(),
   session: null as null | { isLoggedIn: boolean; user: unknown; tokens: unknown },
 }));
 
-vi.mock('@/services/client', () => ({ api: { andon: { list: async () => ({ items: h.items }) } } }));
+vi.mock('@/services/client', () => ({
+  api: {
+    andon: {
+      list: async (q: { status?: string }) => {
+        h.queries.push(q);
+        const items = (h.items as Array<{ status: string }>).filter((a) => !q.status || a.status === q.status);
+        return { items, total: items.length };
+      },
+    },
+  },
+}));
 vi.mock('@/realtime', () => ({
   realtime: {
     getState: () => ({ status: 'idle' }),
@@ -39,6 +50,7 @@ beforeEach(() => {
   vi.stubGlobal('uni', { setTabBarBadge: vi.fn(), removeTabBarBadge: vi.fn(), vibrateShort: vi.fn(), vibrateLong: vi.fn() });
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   h.items = [];
+  h.queries = [];
   h.resync = [];
   h.handlers.clear();
   h.session = reactive({ isLoggedIn: true, user: { factoryIds: ['FAC-001'], assignedMachineIds: ['MCH-001'] }, tokens: {} });
@@ -97,5 +109,12 @@ describe('useAndonStore', () => {
     expect(andon.banner).toBeNull();
     expect(andon.alerts.map((a) => a.id)).toContain('n2');
   });
-});
 
+  it('snapshot chỉ lấy cảnh báo còn hiệu lực (OPEN, ACKNOWLEDGED)', async () => {
+    const andon = useAndonStore();
+    h.items = [alert('o'), alert('a', { status: 'ACKNOWLEDGED' }), alert('r', { status: 'RESOLVED' })];
+    await andon.start();
+    expect(h.queries.map((q) => q.status)).toEqual(['OPEN', 'ACKNOWLEDGED']); // tuần tự, OPEN trước
+    expect(andon.alerts.map((a) => a.id).sort()).toEqual(['a', 'o']);
+  });
+});
