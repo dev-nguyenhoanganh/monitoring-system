@@ -266,8 +266,9 @@ export class SyncEngine {
       if (e.status === 401) {
         await store.updateQueue(batch.map((i) => ({ eventId: i.eventId, syncStatus: 'PENDING' })));
       } else {
-        // Mạng / 5xx: không biết server đã xử lý chưa → FAILED retryable; gửi lại an toàn nhờ idempotency.
-        const retryable = e.status === 0 || e.status >= 500;
+        // Mạng / 5xx / 408 / 429: lỗi tạm thời, không biết server đã xử lý chưa → FAILED retryable;
+        // gửi lại an toàn nhờ idempotency. 4xx khác là lỗi dữ liệu/quyền, gửi lại vẫn lỗi.
+        const retryable = isTransientStatus(e.status);
         await store.updateQueue(batch.map((i) => this.failPatch(i, e.message, retryable)));
         report.failed = batch.length;
       }
@@ -354,6 +355,11 @@ export class SyncEngine {
       console.warn('[sync] cannot schedule retry', e);
     });
   }
+}
+
+/** Lỗi gửi lại có thể thành công: mất mạng (0), timeout (408), bị giới hạn tần suất (429), lỗi server (5xx). */
+export function isTransientStatus(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
 /**
