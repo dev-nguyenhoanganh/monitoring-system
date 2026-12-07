@@ -6,6 +6,7 @@ Industrial production monitoring system — learning project.
 - Learning roadmap & gap analysis: [docs/learning/ROADMAP.md](docs/learning/ROADMAP.md)
 - **Bản demo chạy ngay trên trình duyệt:** https://dev-nguyenhoanganh.github.io/monitoring-system/ (dữ liệu giả lập, reset khi tải lại trang)
 - **Bản demo app mobile cho Operator:** https://dev-nguyenhoanganh.github.io/monitoring-system/mobile/ (mở trên điện thoại hoặc bật chế độ mobile trong DevTools)
+- **Bản demo trên Firebase Hosting:** https://factory-pulse-demo.web.app/ (web) và https://factory-pulse-demo.web.app/mobile/ (mobile)
 - **Hướng dẫn thao tác và vận hành (tiếng Việt):** [docs/guide/README.md](docs/guide/README.md)
 
 ## Layout
