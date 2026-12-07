@@ -12,6 +12,7 @@
     "docs/**"
   ],
   "words": [
+    "firebaserc",
     "unstub",
     "webglcontextlost",
     "webglcontextrestored",
