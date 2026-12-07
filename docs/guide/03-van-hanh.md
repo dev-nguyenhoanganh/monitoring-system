@@ -104,6 +104,24 @@ Bản demo là build tĩnh của `apps/web` ở chế độ demo (`pnpm build:de
 
 **App mobile:** cùng workflow build thêm app Operator (`pnpm build:demo:mobile`, `VITE_BASE=/<repo>/mobile/`) và đặt vào thư mục `mobile/` của site: https://dev-nguyenhoanganh.github.io/monitoring-system/mobile/. Bản demo mobile có thêm công tắc **Giả lập mất mạng** (tab Tài khoản) để thử offline sync. Chạy thử ở máy: `pnpm mobile:demo`.
 
+## Bản demo trên Firebase Hosting
+
+Cùng bản demo như GitHub Pages, deploy thêm lên Firebase Hosting (project `factory-pulse-demo`, khai báo trong `.firebaserc`):
+
+- Web: https://factory-pulse-demo.web.app/
+- App mobile: https://factory-pulse-demo.web.app/mobile/
+
+Khác GitHub Pages ở chỗ site nằm ở root, nên build với `VITE_BASE=/` (web) và `VITE_BASE=/mobile/` (mobile). `firebase.json` phục vụ thư mục `apps/web/dist` (đã chép mobile vào `dist/mobile`).
+
+| Workflow | Khi nào chạy | Kết quả |
+|---|---|---|
+| `.github/workflows/firebase-hosting-merge.yml` | Push vào `main`, hoặc Run workflow bằng tay | Deploy channel `live` |
+| `.github/workflows/firebase-hosting-pull-request.yml` | Mỗi PR từ repo này (không chạy với PR từ fork) | Preview channel riêng, hết hạn sau 7 ngày; bot comment link vào PR |
+
+**Secret cần có:** `FIREBASE_SERVICE_ACCOUNT_FACTORY_PULSE_DEMO` (service account do `firebase init hosting:github` tạo). Nếu bị xóa hoặc hết quyền, chạy lại `firebase init hosting:github` ở máy, hoặc tạo key mới trong Google Cloud Console → IAM → Service Accounts rồi lưu vào GitHub → Settings → Secrets and variables → Actions.
+
+**Deploy bằng tay từ máy** (cần `firebase login`): build như workflow rồi chạy `firebase deploy --only hosting`.
+
 ## Xử lý sự cố
 
 | Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |

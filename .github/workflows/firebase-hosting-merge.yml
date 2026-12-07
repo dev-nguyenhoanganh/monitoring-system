@@ -1,0 +1,55 @@
+name: Deploy demo to Firebase Hosting
+
+# Bản demo giống GitHub Pages (mock backend chạy trong trình duyệt), nhưng Firebase phục vụ ở root:
+# web ở / và app mobile ở /mobile/. Project: factory-pulse-demo (xem .firebaserc).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build_and_deploy:
+    name: Build and deploy (live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build demo
+        run: pnpm build:demo
+        env:
+          VITE_BASE: /
+
+      - name: Build mobile demo
+        run: pnpm build:demo:mobile
+        env:
+          VITE_BASE: /mobile/
+
+      - name: Copy mobile demo into site
+        run: cp -r apps/mobile/dist/build/h5 apps/web/dist/mobile
+
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FACTORY_PULSE_DEMO }}
+          channelId: live
+          projectId: factory-pulse-demo

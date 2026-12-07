@@ -1,0 +1,55 @@
+name: Deploy demo preview to Firebase Hosting
+
+# Mỗi PR có một preview channel riêng (hết hạn sau 7 ngày); bot comment link vào PR.
+# PR từ fork không có secret nên bị bỏ qua.
+on: pull_request
+
+concurrency:
+  group: firebase-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  build_and_preview:
+    name: Build and deploy (preview)
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build demo
+        run: pnpm build:demo
+        env:
+          VITE_BASE: /
+
+      - name: Build mobile demo
+        run: pnpm build:demo:mobile
+        env:
+          VITE_BASE: /mobile/
+
+      - name: Copy mobile demo into site
+        run: cp -r apps/mobile/dist/build/h5 apps/web/dist/mobile
+
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FACTORY_PULSE_DEMO }}
+          expires: 7d
+          projectId: factory-pulse-demo
