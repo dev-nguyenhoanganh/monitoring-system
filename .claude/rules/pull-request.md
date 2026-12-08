@@ -25,6 +25,27 @@ Example:
 - Merge only with **Squash and merge** (the only allowed method); the PR title becomes the squash commit title, so it must follow the PR title format. In this repository Claude may merge after reviewing the PR (see `git-workflow.md` step 9).
 - Do not merge without passing CI checks, when checks are configured.
 - Breaking changes must be explicitly documented.
+- Every Pull Request must include screenshots (see **Screenshots** below). A PR without screenshots is not ready for review or merge.
+
+### Screenshots
+
+Every PR, whatever its type, needs screenshots as evidence that the change was verified.
+
+| Rule | Chi tiết |
+|---|---|
+| Ai chụp | Người hoặc phiên Claude làm PR chụp trong bước Verify, trước khi mở PR |
+| Lưu ở đâu | `audit/<issue-id>/NN-<short-description>.png` ở gốc repo, ví dụ `audit/62/01-pr-template.png` |
+| Commit | **Không.** `audit/` nằm trong `.gitignore`; ảnh không vào repo |
+| Gửi ở đâu | Đính kèm ảnh vào thread Claude của task (project chat), vì repo không giữ ảnh |
+| Ghi trong PR | Mục **Ảnh chụp màn hình** của template: bảng liệt kê từng ảnh (tên file, nội dung, cách tái hiện) |
+
+Chụp gì:
+
+- Thay đổi UI (`feat`, `fix`, `style`, `perf`, `refactor` chạm UI): màn hình chạy thật trên app; `fix` và `style` chụp trước / sau; nếu có layout phone thì chụp cả viewport phone.
+- Thay đổi không có UI (`docs`, `ci`, `build`, `test`, `chore`, `revert`): ảnh bằng chứng, ví dụ trang tài liệu đã render, tab Checks của PR, kết quả `pnpm test` / `pnpm build` trong terminal.
+- Không chụp secrets, token, `.env` hay dữ liệu cá nhân. Che hoặc bỏ ảnh có thông tin đó.
+
+Nếu ảnh không chụp được (ví dụ chưa có môi trường), ghi rõ lý do trong mục **Ảnh chụp màn hình** thay vì để trống.
 
 ### Language
 

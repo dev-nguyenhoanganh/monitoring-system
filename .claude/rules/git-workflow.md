@@ -26,6 +26,7 @@ Follow this workflow when working on a GitHub Issue:
    - Do not commit secrets, credentials, or prohibited local files.
 
 5. **Verify Changes**
+   - Capture screenshots of the verified result into `audit/<issue-id>/` (gitignored; see `pull-request.md` → Screenshots).
    - Review the Git diff before pushing.
    - Run relevant tests, linting, and build checks.
    - Verify that all acceptance criteria are satisfied.
@@ -41,11 +42,13 @@ Follow this workflow when working on a GitHub Issue:
    - Use the PR title format defined in the Pull Request Rules.
    - Select the corresponding PR template based on the GitHub Issue type.
    - Complete all relevant sections and checklist items in the template.
+   - Fill the **Ảnh chụp màn hình** section: list every screenshot in `audit/<issue-id>/` with what it shows and how to reproduce it.
    - Include `Closes #<issue-id>` in the PR description.
    - Ensure the PR Issue ID and type match the branch and commits.
 
 8. **Review the Pull Request**
    - Report the PR URL to the user and summarize what changed and what was not verified.
+   - Attach the screenshots from `audit/<issue-id>/` to the Claude thread together with the PR URL, since the images are not committed.
    - Review the diff against the issue's acceptance criteria, run tests/typecheck/build, and run the app for UI changes.
    - Wait for CI checks to pass, when checks are configured.
    - Address review comments by pushing new commits to the same branch.
@@ -130,6 +133,7 @@ Claude:
 - Always follow the repository's existing branching and merging strategy.
 - Always use the correct PR template based on the Issue type.
 - Never create a Pull Request before verifying the implementation and relevant checks.
+- Never create or merge a Pull Request without screenshots listed in its description.
 - Merge only after review and passing checks, only with Squash and merge, and only because the user authorized it for this repository.
 - Ask for clarification whenever the Issue, scope, target branch, or intended changes are ambiguous.
 - Do not perform destructive Git operations such as `reset --hard`, force push, or branch deletion without explicit authorization.
