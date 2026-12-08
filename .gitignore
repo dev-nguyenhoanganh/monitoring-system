@@ -30,4 +30,4 @@ Thumbs.db
 .firebase/
 
 # PR screenshots (sent via the Claude thread, not committed)
-audit/
+/audit/

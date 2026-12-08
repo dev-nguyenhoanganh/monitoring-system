@@ -133,7 +133,7 @@ Claude:
 - Always follow the repository's existing branching and merging strategy.
 - Always use the correct PR template based on the Issue type.
 - Never create a Pull Request before verifying the implementation and relevant checks.
-- Never create or merge a Pull Request without screenshots listed in its description.
+- Never create or merge a Pull Request whose **Ảnh chụp màn hình** section neither lists screenshots nor states why they could not be taken.
 - Merge only after review and passing checks, only with Squash and merge, and only because the user authorized it for this repository.
 - Ask for clarification whenever the Issue, scope, target branch, or intended changes are ambiguous.
 - Do not perform destructive Git operations such as `reset --hard`, force push, or branch deletion without explicit authorization.
