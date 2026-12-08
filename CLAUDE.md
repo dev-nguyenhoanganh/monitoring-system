@@ -42,3 +42,4 @@ Issue template: `.github/ISSUE_TEMPLATE/`. PR template: `.github/PULL_REQUEST_TE
 - pnpm workspace, Node 22. Trước khi mở PR: `pnpm typecheck`, `pnpm test`, `pnpm build`.
 - Dùng type từ `@factory-pulse/contracts`, không khai báo lại DTO trong app.
 - Không commit secrets hay `.env`.
+- Mọi PR phải có ảnh chụp màn hình: lưu ở `audit/<issue-id>/` (gitignore, không commit), gửi kèm trong thread Claude, liệt kê trong mục **Ảnh chụp màn hình** của PR. Chi tiết: `.claude/rules/pull-request.md`.

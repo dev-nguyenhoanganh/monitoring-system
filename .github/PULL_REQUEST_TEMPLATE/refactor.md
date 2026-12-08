@@ -29,8 +29,22 @@ Closes #&lt;issue-id&gt;
 - [ ] Các test hiện có vẫn pass
 - [ ] Đã chạy regression test
 
+## Ảnh chụp màn hình
+
+<!--
+Bắt buộc với mọi PR (xem .claude/rules/pull-request.md).
+Nên chụp: app vẫn chạy đúng ở màn hình liên quan, kết quả `pnpm test`.
+Ảnh lưu ở audit/<issue-id>/ (thư mục bị gitignore, không commit) và gửi kèm trong thread Claude.
+Liệt kê từng ảnh ở bảng dưới để reviewer biết đã kiểm tra những gì.
+-->
+
+| Ảnh (`audit/<issue-id>/`) | Nội dung | Cách tái hiện |
+|---|---|---|
+| `01-...png` | | |
+
 ## Checklist
 
+- [ ] Đã chụp ảnh vào `audit/<issue-id>/`, gửi trong thread và liệt kê ở mục Ảnh chụp màn hình
 - [ ] Không chứa thay đổi tính năng ngoài phạm vi
 - [ ] Code tuân theo quy ước của dự án
 

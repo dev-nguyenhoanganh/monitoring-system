@@ -25,8 +25,22 @@ Closes #&lt;issue-id&gt;
 - [ ] Các test hiện có vẫn pass
 - [ ] Kích thước bundle không tăng bất thường
 
+## Ảnh chụp màn hình
+
+<!--
+Bắt buộc với mọi PR (xem .claude/rules/pull-request.md).
+Nên chụp: kết quả `pnpm install` / `pnpm build`, app vẫn chạy.
+Ảnh lưu ở audit/<issue-id>/ (thư mục bị gitignore, không commit) và gửi kèm trong thread Claude.
+Liệt kê từng ảnh ở bảng dưới để reviewer biết đã kiểm tra những gì.
+-->
+
+| Ảnh (`audit/<issue-id>/`) | Nội dung | Cách tái hiện |
+|---|---|---|
+| `01-...png` | | |
+
 ## Checklist
 
+- [ ] Đã chụp ảnh vào `audit/<issue-id>/`, gửi trong thread và liệt kê ở mục Ảnh chụp màn hình
 - [ ] Lockfile đã được cập nhật
 - [ ] Không thêm dependency không cần thiết
 - [ ] Breaking change đã được ghi rõ

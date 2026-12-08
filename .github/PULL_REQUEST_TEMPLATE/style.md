@@ -21,10 +21,20 @@ Closes #&lt;issue-id&gt;
 
 ## Ảnh chụp màn hình
 
-<!-- Đính kèm ảnh nếu thay đổi ảnh hưởng đến giao diện -->
+<!--
+Bắt buộc với mọi PR (xem .claude/rules/pull-request.md).
+Nên chụp: trước / sau ở các kích thước màn hình chính.
+Ảnh lưu ở audit/<issue-id>/ (thư mục bị gitignore, không commit) và gửi kèm trong thread Claude.
+Liệt kê từng ảnh ở bảng dưới để reviewer biết đã kiểm tra những gì.
+-->
+
+| Ảnh (`audit/<issue-id>/`) | Nội dung | Cách tái hiện |
+|---|---|---|
+| `01-...png` | | |
 
 ## Checklist
 
+- [ ] Đã chụp ảnh vào `audit/<issue-id>/`, gửi trong thread và liệt kê ở mục Ảnh chụp màn hình
 - [ ] Format tuân theo quy ước của dự án
 - [ ] Không chứa thay đổi ngoài phạm vi issue
 

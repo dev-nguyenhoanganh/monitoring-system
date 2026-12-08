@@ -26,8 +26,22 @@ Closes #&lt;issue-id&gt;
 - [ ] Các test hiện có vẫn pass
 - [ ] Độ bao phủ test phù hợp
 
+## Ảnh chụp màn hình
+
+<!--
+Bắt buộc với mọi PR (xem .claude/rules/pull-request.md).
+Nên chụp: kết quả chạy test (terminal hoặc report).
+Ảnh lưu ở audit/<issue-id>/ (thư mục bị gitignore, không commit) và gửi kèm trong thread Claude.
+Liệt kê từng ảnh ở bảng dưới để reviewer biết đã kiểm tra những gì.
+-->
+
+| Ảnh (`audit/<issue-id>/`) | Nội dung | Cách tái hiện |
+|---|---|---|
+| `01-...png` | | |
+
 ## Checklist
 
+- [ ] Đã chụp ảnh vào `audit/<issue-id>/`, gửi trong thread và liệt kê ở mục Ảnh chụp màn hình
 - [ ] Test có tính tất định (deterministic)
 - [ ] Không chứa thay đổi production code ngoài phạm vi
 

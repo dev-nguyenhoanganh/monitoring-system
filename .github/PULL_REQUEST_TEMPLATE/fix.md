@@ -28,10 +28,20 @@ Closes #&lt;issue-id&gt;
 
 ## Ảnh chụp màn hình
 
-<!-- Ảnh trước / sau khi sửa (nếu có) -->
+<!--
+Bắt buộc với mọi PR (xem .claude/rules/pull-request.md).
+Nên chụp: trước khi sửa (lỗi tái hiện được) và sau khi sửa.
+Ảnh lưu ở audit/<issue-id>/ (thư mục bị gitignore, không commit) và gửi kèm trong thread Claude.
+Liệt kê từng ảnh ở bảng dưới để reviewer biết đã kiểm tra những gì.
+-->
+
+| Ảnh (`audit/<issue-id>/`) | Nội dung | Cách tái hiện |
+|---|---|---|
+| `01-...png` | | |
 
 ## Checklist
 
+- [ ] Đã chụp ảnh vào `audit/<issue-id>/`, gửi trong thread và liệt kê ở mục Ảnh chụp màn hình
 - [ ] Đã xử lý nguyên nhân gốc, không chỉ che triệu chứng
 - [ ] Đã thêm hoặc cập nhật test
 - [ ] Không chứa thay đổi ngoài phạm vi issue

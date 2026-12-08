@@ -28,3 +28,6 @@ Thumbs.db
 
 # Firebase CLI cache
 .firebase/
+
+# PR screenshots (sent via the Claude thread, not committed)
+/audit/
